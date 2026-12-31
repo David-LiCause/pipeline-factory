@@ -14,3 +14,8 @@ uv run pytest                                          # tests, with no Google C
 ```
 
 Prod is loaded only by the scheduled GitHub Actions workflows on `main`.
+
+## Exploring data
+
+Notebooks live in `notebooks/<pipeline>/`. In Claude Code, run `/bigquery-notebook` to start a marimo
+notebook connected to BigQuery and work on it together.
