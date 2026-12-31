@@ -1,0 +1,10 @@
+# Shared dlt settings. Nothing secret goes here: project and bucket come from environment variables.
+[runtime]
+log_level = "WARNING"
+dlthub_telemetry = false
+
+[destination.bigquery]
+# Must match the bucket and datasets. dlt's default is "US", which would make loads fail.
+location = "us-central1"
+# Swap replaced tables in one step, so readers never see an empty table. Needs files staged in GCS.
+enable_atomic_replace = true
