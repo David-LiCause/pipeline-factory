@@ -19,5 +19,12 @@ jobs:
     uses: ./.github/workflows/load.yml
     with:
       pipeline: clinicaltrials_gov
+      export: true
       full: ${{ inputs.full || false }}
-    secrets: inherit
+    # Only the secrets this pipeline uses.
+    secrets:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
