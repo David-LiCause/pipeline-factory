@@ -1,0 +1,41 @@
+models:
+  - name: trials
+    description: >
+      One row per sepsis trial. Built incrementally: each run updates only the trials dlt has written
+      since the last one. After reloading with --full, build with --full-refresh, or trials removed
+      from the source stay here.
+    columns:
+      - name: nct_id
+        description: ClinicalTrials.gov ID of the trial.
+        data_tests: [unique, not_null]
+      - name: overall_status
+        description: Current recruitment status. Past values are in trials_snapshot.
+        data_tests: [not_null]
+      - name: start_date
+        description: The first of the month if the source gives only a year and month.
+      - name: primary_completion_date
+        description: Actual or expected. The first of the month if only a year and month are given.
+      - name: completion_date
+        description: Actual or expected. The first of the month if only a year and month are given.
+      - name: last_updated_at
+        description: Date the trial was last updated, as midnight UTC.
+      - name: dlt_load_id
+        description: The dlt load that last wrote the trial. Used to find new rows.
+
+  - name: trial_conditions
+    description: One row per trial and condition. Names are as the sponsor wrote them.
+    columns:
+      - name: trial_condition_key
+        description: Key made from the trial ID and condition name.
+        data_tests: [unique, not_null]
+      - name: nct_id
+        description: The trial, in trials.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('trials')
+                field: nct_id
+      - name: condition_name
+        description: A condition the trial studies.
+        data_tests: [not_null]
