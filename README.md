@@ -29,3 +29,8 @@ uv run sqlfluff lint .                                                # check th
 
 Models go in a separate dataset for each pipeline, such as `cms_medicare_ncd_dbt_dev`. Terraform creates
 the datasets; dbt stops if one is missing. Prod is built only by the scheduled workflows, after the load.
+
+## Exploring data
+
+Notebooks live in `notebooks/<pipeline>/`. In Claude Code, run `/bigquery-notebook` to start a marimo
+notebook connected to BigQuery and work on it together.
