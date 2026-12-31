@@ -1,0 +1,2 @@
+# Copy to terraform.tfvars, which is not committed.
+project_id = "your-gcp-project-id"
