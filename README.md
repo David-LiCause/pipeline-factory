@@ -14,3 +14,18 @@ uv run pytest                                          # tests, with no Google C
 ```
 
 Prod is loaded only by the scheduled GitHub Actions workflows on `main`.
+
+## Building the dbt models
+
+The dbt project in `transform/` turns each pipeline's raw tables into marts. Load the pipeline first, then:
+
+```sh
+cd transform
+uv run dbt deps                                                       # once, to install packages
+uv run --env-file ../.env dbt build --select tag:cms_medicare_ncd     # build and test one pipeline in dev
+uv run --env-file ../.env dbt build --select tag:clinicaltrials_gov --full-refresh   # after a --full load
+uv run sqlfluff lint .                                                # check the SQL style
+```
+
+Models go in a separate dataset for each pipeline, such as `cms_medicare_ncd_dbt_dev`. Terraform creates
+the datasets; dbt stops if one is missing. Prod is built only by the scheduled workflows, after the load.

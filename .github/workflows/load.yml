@@ -1,4 +1,4 @@
-# Loads one pipeline into prod. Each pipeline's own workflow calls this one on a schedule.
+# Loads one pipeline into prod, then builds its dbt models. Each pipeline's own workflow calls this one on a schedule.
 name: Load a pipeline
 
 on:
@@ -56,3 +56,13 @@ jobs:
           PIPELINE: ${{ inputs.pipeline }}
           FULL: ${{ inputs.full && '--full' || '' }}
         run: uv run --no-dev python -m "pipelines.$PIPELINE" --env prod $FULL
+      - name: Build dbt models
+        working-directory: transform
+        env:
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          PIPELINE: ${{ inputs.pipeline }}
+          FULL: ${{ inputs.full && '--full-refresh' || '' }}
+        run: |
+          uv run --no-dev dbt deps
+          uv run --no-dev dbt source freshness --target prod --select "source:$PIPELINE"
+          uv run --no-dev dbt build --target prod --select "tag:$PIPELINE" $FULL
