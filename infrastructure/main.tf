@@ -16,6 +16,10 @@ terraform {
 
 provider "google" {
   project = var.project_id
+
+  # The budget API needs to know which project its requests count against.
+  billing_project       = var.project_id
+  user_project_override = true
 }
 
 provider "google-beta" {

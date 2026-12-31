@@ -8,3 +8,8 @@ variable "region" {
   type        = string
   default     = "us-central1"
 }
+
+variable "billing_account_id" {
+  description = "Billing account the budgets belong to. Set it in terraform.tfvars, which is not committed."
+  type        = string
+}
