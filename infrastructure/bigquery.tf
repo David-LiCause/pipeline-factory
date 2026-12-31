@@ -49,3 +49,25 @@ resource "google_bigquery_dataset" "dev_staging" {
   default_table_expiration_ms = 30 * 24 * 60 * 60 * 1000 # 30 days
   delete_contents_on_destroy  = false
 }
+
+# Tables and views dbt builds from each pipeline's raw data.
+resource "google_bigquery_dataset" "prod_dbt" {
+  for_each = local.pipelines
+
+  dataset_id  = "${each.key}_dbt"
+  description = "Production dbt models for the ${each.key} pipeline."
+  location    = var.region
+
+  delete_contents_on_destroy = false
+}
+
+resource "google_bigquery_dataset" "dev_dbt" {
+  for_each = local.pipelines
+
+  dataset_id  = "${each.key}_dbt_dev"
+  description = "Development dbt models for the ${each.key} pipeline. Tables are deleted after 30 days."
+  location    = var.region
+
+  default_table_expiration_ms = 30 * 24 * 60 * 60 * 1000 # 30 days
+  delete_contents_on_destroy  = false
+}
