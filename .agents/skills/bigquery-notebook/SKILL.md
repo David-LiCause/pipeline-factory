@@ -16,7 +16,7 @@ Run every command from the repo root.
   short snake_case topic as the name. `-n` stops it from overwriting an existing file:
 
 ```sh
-cp -n .claude/skills/bigquery-notebook/template.py notebooks/<area>/<topic>.py
+cp -n .agents/skills/bigquery-notebook/template.py notebooks/<area>/<topic>.py
 ```
 
 The template takes its dataset from the folder name, so it needs no edits. It logs in as the agent service

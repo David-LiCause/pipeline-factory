@@ -33,4 +33,4 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.lint.per-file-ignores]
 # marimo shows a cell's last expression, which looks like a useless statement.
 "notebooks/**/*.py" = ["B018"]
-".claude/skills/**/*.py" = ["B018"]
+".agents/skills/**/*.py" = ["B018"]
