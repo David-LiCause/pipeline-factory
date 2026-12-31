@@ -6,3 +6,7 @@ __pycache__/
 .ruff_cache/
 .local/
 .dlt/secrets.toml
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/.user.yml
