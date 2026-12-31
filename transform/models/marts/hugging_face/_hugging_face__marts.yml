@@ -1,0 +1,55 @@
+models:
+  - name: repos
+    description: >
+      One row per active Hugging Face repo: models, datasets and Spaces together. A model and a
+      dataset can share a name, so repo_id alone isn't unique.
+    columns:
+      - name: repo_key
+        description: Key made from the repo type and ID.
+        data_tests: [unique, not_null]
+      - name: repo_type
+        description: model, dataset or space.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [model, dataset, space]
+      - name: repo_id
+        description: Name of the repo, as author/name.
+        data_tests: [not_null]
+      - name: task
+        description: >
+          What the repo is for, such as text-generation. For datasets, the first one listed. Empty for
+          Spaces and for repos that don't give one.
+      - name: downloads
+        description: Downloads in the last 30 days. Empty for Spaces.
+
+  - name: repo_summary
+    description: One row per repo type and task, counting active repos only.
+    columns:
+      - name: repo_summary_key
+        description: Key made from the repo type and task.
+        data_tests: [unique, not_null]
+      - name: task
+        description: Empty for repos with no task.
+      - name: downloads
+        description: Downloads in the last 30 days. Empty for Spaces.
+
+unit_tests:
+  - name: repos_combines_all_three_types
+    description: A model and a dataset with the same name stay two separate rows.
+    model: repos
+    given:
+      - input: ref('stg_hugging_face__models')
+        rows:
+          - {repo_id: a/same, task: text-generation, likes: 1, downloads: 10}
+      - input: ref('stg_hugging_face__datasets')
+        rows:
+          - {repo_id: a/same, task: robotics, likes: 2, downloads: 20}
+      - input: ref('stg_hugging_face__spaces')
+        rows:
+          - {repo_id: a/space, likes: 3}
+    expect:
+      rows:
+        - {repo_type: model, repo_id: a/same, task: text-generation, likes: 1, downloads: 10}
+        - {repo_type: dataset, repo_id: a/same, task: robotics, likes: 2, downloads: 20}
+        - {repo_type: space, repo_id: a/space, task: null, likes: 3, downloads: null}

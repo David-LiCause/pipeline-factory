@@ -4,6 +4,8 @@ version = "0.1.0"
 description = "Data pipelines built with dlt and dbt"
 requires-python = ">=3.13"
 dependencies = [
+    "dbt-bigquery>=1.12.5",
+    "dbt-core>=1.12.8",
     "dlt[bigquery,gs]>=1.34.0",
     "python-dotenv>=1.2.5",
 ]
@@ -11,8 +13,11 @@ dependencies = [
 [dependency-groups]
 dev = [
     "dlt[duckdb]>=1.34.0",
+    "marimo>=0.26.1",
+    "pandas>=3.1.2",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
+    "sqlfluff>=4.6.1",
 ]
 
 [tool.pytest.ini_options]
@@ -24,3 +29,8 @@ line-length = 100
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# marimo shows a cell's last expression, which looks like a useless statement.
+"notebooks/**/*.py" = ["B018"]
+".agents/skills/**/*.py" = ["B018"]

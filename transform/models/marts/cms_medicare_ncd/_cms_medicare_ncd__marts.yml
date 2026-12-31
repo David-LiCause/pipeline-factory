@@ -1,0 +1,62 @@
+models:
+  - name: coverage_determinations
+    description: >
+      One row per National Coverage Determination (NCD), showing its latest version. A row with a
+      past termination_date is no longer in effect.
+    columns:
+      - name: ncd_id
+        description: CMS ID of the determination.
+        data_tests: [unique, not_null]
+      - name: coverage_level
+        description: >
+          full, restricted or none, from the CMS data dictionary. "undocumented" means CMS used a
+          code the dictionary doesn't define.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [full, restricted, none, undocumented]
+      - name: is_under_review
+        description: Whether CMS is reviewing this determination.
+      - name: effective_date
+        description: Date this version took effect.
+        data_tests: [not_null]
+      - name: termination_date
+        description: Date this version stopped applying. Empty if it still applies.
+
+  - name: coverage_determination_categories
+    description: >
+      One row per determination and Medicare benefit category, for the latest version. A
+      determination can have several categories, or none.
+    columns:
+      - name: determination_category_key
+        description: Key made from the NCD ID and benefit category code.
+        data_tests: [unique, not_null]
+      - name: ncd_id
+        description: The determination, in coverage_determinations.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('coverage_determinations')
+                field: ncd_id
+      - name: benefit_category
+        description: Name of the benefit category.
+        data_tests: [not_null]
+
+unit_tests:
+  - name: coverage_determinations_keeps_the_latest_version
+    description: Versions are compared as numbers, so 10 is later than 9.
+    model: coverage_determinations
+    given:
+      - input: ref('stg_cms_medicare_ncd__determinations')
+        rows:
+          - {ncd_id: "1", version_number: 9, title: Old, publication_code: "25"}
+          - {ncd_id: "1", version_number: 10, title: New, publication_code: "25"}
+          - {ncd_id: "2", version_number: 1, title: Only, publication_code: "99"}
+      - input: ref('stg_cms_medicare_ncd__publications')
+        rows:
+          - {publication_code: "25", publication_title: Manual}
+    expect:
+      rows:
+        - {ncd_id: "1", version_number: 10, title: New, publication_title: Manual}
+        - {ncd_id: "2", version_number: 1, title: Only, publication_title: null}

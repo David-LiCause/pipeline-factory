@@ -1,0 +1,17 @@
+snapshots:
+  - name: trials_snapshot
+    description: >
+      Every version of each trial seen since the snapshot started, including its status. The current
+      version has no dbt_valid_to. The source overwrites old values, so this can't be rebuilt: never
+      drop the prod table.
+    relation: ref('stg_clinicaltrials_gov__trials')
+    config:
+      schema: clinicaltrials_gov_dbt
+      tags: clinicaltrials_gov
+      unique_key: nct_id
+      strategy: timestamp
+      updated_at: last_updated_at
+    columns:
+      - name: dbt_scd_id
+        description: Key for one version of one trial.
+        data_tests: [unique, not_null]

@@ -6,3 +6,17 @@ __pycache__/
 .ruff_cache/
 .local/
 .dlt/secrets.toml
+transform/target/
+transform/logs/
+transform/dbt_packages/
+transform/.user.yml
+
+.claude/worktrees/
+.claude/settings.local.json
+
+# Notebooks: commit only the code, never outputs, exports or data.
+notebooks/**
+!notebooks/**/
+!notebooks/**/*.py
+!notebooks/**/.gitkeep
+__marimo__/
