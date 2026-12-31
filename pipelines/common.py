@@ -53,6 +53,16 @@ class Run:
     def dataset(self) -> str:
         return self.name if self.env == "prod" else f"{self.name}_dev"
 
+    @property
+    def export_name(self) -> str:
+        """The dlt pipeline name for exports, so their saved state never mixes with a load's."""
+        return f"{self.name}_export_{self.env}"
+
+    @property
+    def marts(self) -> str:
+        """The dataset dbt builds this pipeline's models in."""
+        return f"{self.name}_dbt" if self.env == "prod" else f"{self.name}_dbt_dev"
+
     def bucket_url(self, folder: str) -> str:
         """Folder in the bucket: "raw" for original files, "staging" for the files dlt loads."""
         return f"gs://{setting('GCP_BUCKET')}/{self.name}/{self.env}/{folder}"
@@ -69,7 +79,7 @@ def check_prod_allowed() -> None:
     """Only GitHub Actions running on main may write to prod."""
     on_main = os.environ.get("GITHUB_REF") == "refs/heads/main"
     if os.environ.get("GITHUB_ACTIONS") != "true" or not on_main:
-        raise SystemExit("Refusing to load prod: only GitHub Actions on main can do that.")
+        raise SystemExit("Refusing to use prod: only GitHub Actions on main can do that.")
 
 
 def google_credentials() -> Credentials:
@@ -147,12 +157,25 @@ def load(pipeline: dlt.Pipeline, source: DltSource, run: Run) -> LoadInfo:
     return info
 
 
-def main(name: str, run_pipeline: Callable[[Run], None], argv: list[str] | None = None) -> None:
+def main(
+    name: str,
+    run_pipeline: Callable[[Run], None],
+    argv: list[str] | None = None,
+    *,
+    export: bool = False,
+) -> None:
     """The command line shared by every pipeline. Errors propagate, so failures exit non-zero."""
-    parser = argparse.ArgumentParser(prog=f"python -m pipelines.{name}")
+    module = f"pipelines.{name}.export" if export else f"pipelines.{name}"
+    parser = argparse.ArgumentParser(prog=f"python -m {module}")
     parser.add_argument("--env", choices=["dev", "prod"], default="dev")
-    parser.add_argument("--full", action="store_true", help="drop saved state and reload it all")
-    parser.add_argument("--limit", type=int, help="load N pages into a local DuckDB file instead")
+    parser.set_defaults(limit=None)
+    if export:
+        parser.add_argument("--full", action="store_true", help="send every row again")
+    else:
+        parser.add_argument(
+            "--full", action="store_true", help="drop saved state and reload it all"
+        )
+        parser.add_argument("--limit", type=int, help="load N pages into a local DuckDB file")
     args = parser.parse_args(argv)
 
     if args.limit is not None and (args.limit < 1 or args.env == "prod"):
@@ -162,8 +185,11 @@ def main(name: str, run_pipeline: Callable[[Run], None], argv: list[str] | None 
     load_dotenv(ROOT / ".env")
 
     run = Run(name, args.env, args.full, args.limit)
-    target = "a local DuckDB file" if run.limit else run.env
-    print(f"Loading {name} into {target}", flush=True)
+    if export:
+        print(f"Exporting {name} from {run.env}", flush=True)
+    else:
+        target = "a local DuckDB file" if run.limit else run.env
+        print(f"Loading {name} into {target}", flush=True)
     started = time.monotonic()
     run_pipeline(run)
     print(f"Finished in {time.monotonic() - started:.0f}s", flush=True)
