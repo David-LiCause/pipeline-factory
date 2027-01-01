@@ -1,5 +1,3 @@
-"""No pipeline uses the export code until Hugging Face moves, so these tests are its only check."""
-
 import csv
 
 import dlt

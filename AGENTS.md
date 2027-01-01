@@ -15,7 +15,6 @@ infrastructure/         Terraform. Only the owner changes it
 ```
 
 `cms_medicare_ncd` is the example to follow, and for exports `hugging_face` (a file) or `clinicaltrials_gov` (Supabase).
-Nothing uses `pipelines/common.py`, `pipelines/exports.py`, `transform/` or `tests/` anymore. Don't copy from those.
 
 ## Commands
 

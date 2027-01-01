@@ -23,4 +23,3 @@ uv run python standards/templates/new_pipeline.py <name> --add <readme|ingest|tr
 It never overwrites a file, and marks every gap to fill in with `TODO`.
 
 **`conformance-tests/`** checks that every pipeline follows these standards. Run them with `make conformance-tests`.
-`helpers.py` lists the pipelines that haven't moved to this structure yet, in `NOT_MOVED`. They aren't checked.

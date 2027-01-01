@@ -46,9 +46,7 @@ def test_each_schedule_runs_its_own_pipeline(filename):
 def test_commands_and_workflows_have_the_same_names():
     targets = set(re.findall(r"^([a-z-]+):(?!=| export)", (ROOT / "Makefile").read_text(), re.M))
     workflows = {
-        name.removesuffix(".yml")
-        for name in WORKFLOWS
-        if not name.startswith("schedule-") and name not in helpers.OLD_WORKFLOWS
+        name.removesuffix(".yml") for name in WORKFLOWS if not name.startswith("schedule-")
     }
     assert targets - ONLY_COMMANDS == workflows - ONLY_WORKFLOWS
 
@@ -147,10 +145,4 @@ def test_links_between_skills_and_standards_work(file):
 
 def test_everything_in_pipelines_is_a_pipeline():
     loose = {path.name for path in (ROOT / "pipelines").iterdir() if path.is_file()}
-    assert loose - helpers.GENERATED <= {"__init__.py"} | helpers.OLD_FILES
-
-
-@pytest.mark.parametrize("name", sorted(helpers.NOT_MOVED))
-def test_pipelines_that_have_moved_are_checked(name):
-    """Once the old code is gone, NOT_MOVED in helpers.py has to get shorter."""
-    assert (ROOT / "pipelines" / name / "pipeline.py").exists(), f"Take {name} out of NOT_MOVED"
+    assert loose - helpers.GENERATED <= {"__init__.py"}

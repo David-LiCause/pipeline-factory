@@ -1,4 +1,4 @@
-# For every pipeline's dbt project. The old one, transform/, has its own until its pipelines move.
+# For every pipeline's dbt project.
 [sqlfluff]
 dialect = bigquery
 # Needs no database connection, unlike the dbt templater.

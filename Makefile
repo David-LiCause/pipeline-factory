@@ -31,8 +31,7 @@ lint: ## Python style
 pytest: ## Python tests
 	uv run pytest
 
-# Parsing needs these two set, but never connects. The last line checks the older project, until every
-# pipeline has moved.
+# Parsing needs these two set, but never connects.
 dbt-checks: export GCP_PROJECT_ID = not-used
 dbt-checks: export GCP_SERVICE_ACCOUNT = not-used
 dbt-checks: ## Parse every dbt project and check its SQL style
@@ -42,7 +41,6 @@ dbt-checks: ## Parse every dbt project and check its SQL style
 		uv run dbt parse --project-dir "$$project" --profiles-dir shared/transform; \
 	done
 	uv run sqlfluff lint pipelines
-	cd transform && uv run dbt deps && uv run dbt parse && uv run sqlfluff lint .
 
 conformance-tests: ## Whether every pipeline has the shape that standards/ asks for
 	uv run pytest standards/conformance-tests
