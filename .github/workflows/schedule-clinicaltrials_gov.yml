@@ -1,0 +1,35 @@
+# Runs clinicaltrials_gov in prd. Started by hand until the first prd run passes, then on a schedule:
+#   gh workflow run schedule-clinicaltrials_gov.yml
+# launch-pipeline adds the `schedule:` block. Merging it turns the schedule on.
+name: "Schedule: clinicaltrials_gov"
+
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Drop saved state and reload everything
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # to log in to Google Cloud without a stored key
+
+concurrency:
+  group: clinicaltrials_gov-prd
+  queue: max # wait for the run in progress; without this, a new run cancels one that's waiting
+
+jobs:
+  pipeline:
+    name: Pipeline
+    uses: ./.github/workflows/run-pipeline.yml
+    with:
+      name: clinicaltrials_gov
+      env: prd
+      full: ${{ inputs.full || false }}
+    secrets: # only what this pipeline uses
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
