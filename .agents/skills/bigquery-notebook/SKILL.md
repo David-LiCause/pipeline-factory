@@ -57,4 +57,5 @@ data question end to end, use the `marimo-data-analysis` skill if it's available
 - **Packages:** use `uv add --dev <package>`, not marimo's installer, then restart the notebook.
 
 If login fails, check that `.env` is filled in and ask the user to run
-`gcloud auth application-default login`. Don't work around a permission error.
+`gcloud auth application-default login`. In a Claude Code cloud session, check the environment's network
+secret instead. Don't work around a permission error.

@@ -9,7 +9,14 @@ from pipelines import common
 @pytest.fixture(autouse=True)
 def no_cloud(monkeypatch):
     """Clear anything that could let a test reach Google Cloud or count as a prod run."""
-    for name in ("GITHUB_ACTIONS", "GITHUB_REF", "HF_TOKEN", "GCP_PROJECT_ID", "GCP_BUCKET"):
+    for name in (
+        "CLAUDE_CODE_REMOTE",
+        "GITHUB_ACTIONS",
+        "GITHUB_REF",
+        "HF_TOKEN",
+        "GCP_PROJECT_ID",
+        "GCP_BUCKET",
+    ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(common, "load_dotenv", lambda *args: None)
 

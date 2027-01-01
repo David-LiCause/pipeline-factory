@@ -94,7 +94,7 @@ def download() -> bytes:
 
 def save_original(run: common.Run, content: bytes, data_hash: str) -> None:
     """Keep the untouched ZIP, so the data can be parsed again without downloading it."""
-    files = gcsfs.GCSFileSystem(token=common.google_credentials())
+    files = gcsfs.GCSFileSystem(**common.gcs_options(common.google_credentials()))
     name = f"ncd_{datetime.now(UTC):%Y-%m-%d}_{data_hash[:8]}.zip"
     files.pipe_file(f"{run.bucket_url('raw')}/{name}", content)
 

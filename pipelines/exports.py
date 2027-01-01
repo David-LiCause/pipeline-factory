@@ -81,7 +81,7 @@ def csv_pipeline(run: common.Run) -> dlt.Pipeline:
     destination = dlt.destinations.filesystem(
         run.bucket_url("").rstrip("/"),
         credentials=common.dlt_credentials(credentials),
-        kwargs={"token": credentials},  # as in common.build_pipeline
+        kwargs=common.gcs_options(credentials),  # as in common.build_pipeline
         layout="{table_name}/latest.{ext}",
     )
     return restore(dlt.pipeline(run.export_name, destination=destination, dataset_name="export"))

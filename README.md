@@ -13,6 +13,11 @@ uv run python -m pipelines.hugging_face --limit 3      # 3 pages into a local Du
 uv run pytest                                          # tests, with no Google Cloud access
 ```
 
+In a Claude Code cloud session, skip the `.env` file and the login. Set `GCP_PROJECT_ID` and `GCP_BUCKET` as
+environment variables, and add the service account key as a **network secret** for `bigquery.googleapis.com` and
+`storage.googleapis.com`. A proxy adds the login to each request, so the code only holds a placeholder. The
+Supabase export hasn't been tested there.
+
 Prod is loaded and exported only by the scheduled GitHub Actions workflows on `main`.
 
 ## Building the dbt models
