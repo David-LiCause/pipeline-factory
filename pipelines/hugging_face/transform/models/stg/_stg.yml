@@ -1,0 +1,38 @@
+models:
+  - name: stg__models
+    description: One row per active model.
+    columns:
+      - name: repo_id
+        description: Name of the repo, as author/name.
+        data_tests: [unique, not_null]
+
+  - name: stg__datasets
+    description: One row per active dataset.
+    columns:
+      - name: repo_id
+        description: Name of the repo, as author/name.
+        data_tests: [unique, not_null]
+      - name: task
+        description: The first task category in the dataset's tags. Empty if it has none.
+
+  - name: stg__spaces
+    description: One row per active Space.
+    columns:
+      - name: repo_id
+        description: Name of the repo, as author/name.
+        data_tests: [unique, not_null]
+
+unit_tests:
+  - name: stg__datasets_use_the_first_task_tag
+    model: stg__datasets
+    given:
+      - input: source('hugging_face', 'src__datasets')
+        rows:
+          - {id: a/two, tags: '["language:en", "task_categories:robotics", "task_categories:other"]'}
+          - {id: a/none, tags: '["language:en"]'}
+          - {id: a/missing, tags: null}
+    expect:
+      rows:
+        - {repo_id: a/two, task: robotics}
+        - {repo_id: a/none, task: null}
+        - {repo_id: a/missing, task: null}

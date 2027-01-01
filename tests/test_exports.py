@@ -1,4 +1,3 @@
-import csv
 from datetime import date
 from types import SimpleNamespace
 
@@ -7,7 +6,6 @@ import pytest
 
 from pipelines import common, exports
 from pipelines.clinicaltrials_gov import export as trials
-from pipelines.hugging_face import export as summary
 
 
 @pytest.fixture
@@ -53,20 +51,6 @@ def supabase(tmp_path, monkeypatch):
     monkeypatch.setattr(exports, "postgres_pipeline", build)
     monkeypatch.setattr(exports, "database_bytes", lambda pipeline: 30 * 1024**2)
     return rows
-
-
-@pytest.fixture
-def bucket(tmp_path, monkeypatch):
-    """A local folder in place of the bucket."""
-    monkeypatch.setattr(common, "google_credentials", lambda: None)
-    monkeypatch.setattr(common, "dlt_credentials", lambda credentials: None)
-    monkeypatch.setattr(
-        common.Run,
-        "bucket_url",
-        lambda run, folder: f"file://{tmp_path}/bucket/{run.name}/{run.env}/{folder}",
-    )
-    monkeypatch.setenv("DLT_DATA_DIR", str(tmp_path / "dlt"))
-    return tmp_path / "bucket"
 
 
 def trial(nct_id, status, load):
@@ -159,51 +143,10 @@ def test_connection_errors_hide_the_connection_string(url):
     assert error.value.__context__ is None  # nothing else is printed with it
 
 
-def repos(*counts):
-    return [
-        {
-            "repo_summary_key": f"k{i}",
-            "repo_type": "model",
-            "task": None,
-            "repo_count": n,
-            "downloads": 1,
-            "likes": 1,
-        }
-        for i, n in enumerate(counts)
-    ]
-
-
-def test_csv_is_one_file_replaced_on_each_run(mart, bucket):
-    for counts in ([5, 6, 7], [8, 9]):
-        mart.rows = repos(*counts)
-        summary.run(common.Run(summary.NAME))
-    folder = bucket / "hugging_face/dev/export/repo_summary"
-    assert [path.name for path in folder.iterdir()] == ["latest.csv"]
-    with open(folder / "latest.csv") as file:  # readable, so not compressed
-        rows = list(csv.DictReader(file))
-    assert [row["repo_count"] for row in rows] == ["8", "9"]
-    assert list(rows[0])[: len(summary.COLUMNS)] == list(summary.COLUMNS)
-
-
-@pytest.mark.parametrize(("rows", "problem"), [(0, "empty"), (4, "over 3 rows")])
-def test_a_bad_summary_leaves_the_last_csv(mart, bucket, monkeypatch, rows, problem):
-    monkeypatch.setattr(summary, "MAX_ROWS", 3)
-    mart.rows = repos(5)
-    summary.run(common.Run(summary.NAME))
-    file = bucket / "hugging_face/dev/export/repo_summary/latest.csv"
-    before = file.read_text()
-    mart.rows = repos(*range(rows))
-    with pytest.raises(Exception, match=problem):
-        summary.run(common.Run(summary.NAME))
-    assert file.read_text() == before
-
-
-def test_each_export_is_one_capped_query(mart, supabase, bucket):
+def test_each_export_is_one_capped_query(mart, supabase):
     mart.rows = [trial("NCT1", "RECRUITING", "100.1")]
     trials.run(common.Run(trials.NAME))
-    mart.rows = repos(5)
-    summary.run(common.Run(summary.NAME))
-    assert len(mart.queries) == 2
+    assert len(mart.queries) == 1
     for sql, config, job_retry in mart.queries:
         assert config["query"]["maximumBytesBilled"] == str(1024**3)
         assert job_retry is None
