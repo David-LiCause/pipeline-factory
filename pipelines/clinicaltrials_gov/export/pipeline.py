@@ -9,8 +9,11 @@ from collections.abc import Iterator
 
 import dlt
 
-from pipelines import common, exports
-from pipelines.clinicaltrials_gov.pipeline import NAME
+from shared.clients import supabase
+from shared.export import marts, runner
+from shared.settings import Run
+
+NAME = "clinicaltrials_gov"
 
 # Set here so that a column with no values yet still exists.
 COLUMNS = {
@@ -34,33 +37,28 @@ COLUMNS = {
 START = "0"  # sorts before every load ID
 
 
-def query(run: common.Run) -> str:
-    return (
-        f"select {', '.join(COLUMNS)} from `{run.marts}.trials` where dlt_load_id > @last_load_id"
-    )
+def query(run: Run) -> str:
+    columns = ", ".join(COLUMNS)
+    return f"select {columns} from `{run.dataset}.mrt__trials` where dlt_load_id > @last_load_id"
 
 
 @dlt.resource(name="trials", primary_key="nct_id", columns=COLUMNS)
-def changed_trials(run: common.Run) -> Iterator[list[dict]]:
+def changed_trials(run: Run) -> Iterator[list[dict]]:
     # Saved in Supabase in the same load as the rows, so it only moves once they have arrived.
     state = dlt.current.resource_state()
     last = START if run.full else state.get("last_load_id", START)
-    rows = list(exports.read_mart(query(run), last_load_id=last))
+    rows = list(marts.read_mart(query(run), last_load_id=last))
     if rows:
         state["last_load_id"] = max(row["dlt_load_id"] for row in rows)
         yield rows
     elif last == START:
         # Stop here, before anything is written, so an empty mart can't clear the table.
-        raise RuntimeError("The trials mart is empty. Build it with dbt before exporting.")
+        raise RuntimeError("mrt__trials is empty, so nothing was exported.")
 
 
-def run(run: common.Run) -> None:
-    pipeline = exports.postgres_pipeline(run)
+def run(run: Run) -> None:
+    pipeline = runner.postgres_pipeline(run)
     # A full export also removes trials that are no longer in the mart.
     how = "replace" if run.full else {"disposition": "merge", "strategy": "upsert"}
-    exports.export(pipeline, changed_trials(run), write_disposition=how)
-    exports.check_database_size(pipeline)
-
-
-if __name__ == "__main__":
-    common.main(NAME, run, export=True)
+    runner.export(pipeline, changed_trials(run), write_disposition=how)
+    supabase.check_database_size(pipeline)
