@@ -1,0 +1,28 @@
+models:
+  - name: stg__determinations
+    description: One row per NCD version, with types set.
+    columns:
+      - name: determination_version_key
+        description: Key made from the NCD ID and version number.
+        data_tests: [unique, not_null]
+
+  - name: stg__determination_categories
+    description: One row per NCD version and benefit category.
+    columns:
+      - name: determination_version_category_key
+        description: Key made from the NCD ID, version number and benefit category code.
+        data_tests: [unique, not_null]
+
+  - name: stg__benefit_categories
+    description: One row per Medicare benefit category.
+    columns:
+      - name: benefit_category_code
+        description: CMS code for the benefit category.
+        data_tests: [unique, not_null]
+
+  - name: stg__publications
+    description: One row per CMS manual.
+    columns:
+      - name: publication_code
+        description: CMS code for the manual.
+        data_tests: [unique, not_null]

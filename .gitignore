@@ -10,6 +10,11 @@ transform/target/
 transform/logs/
 transform/dbt_packages/
 transform/.user.yml
+pipelines/*/transform/target/
+pipelines/*/transform/logs/
+pipelines/*/transform/dbt_packages/
+pipelines/*/transform/.user.yml
+shared/transform/.user.yml
 
 .claude/worktrees/
 .claude/settings.local.json

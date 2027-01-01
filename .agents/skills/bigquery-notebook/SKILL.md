@@ -22,8 +22,11 @@ cp -n .agents/skills/bigquery-notebook/template.py notebooks/<area>/<topic>.py
 The template takes its dataset from the folder name, so it needs no edits. It logs in as the agent service
 account, reads the area's dev dataset, and gives you `run_query(sql)`, which returns a pandas DataFrame.
 
-Unqualified table names are the raw tables. For the cleaned and tested dbt models, name the dataset, such as
-`cms_medicare_ncd_dbt_dev.coverage_determinations`. Prefer these when one covers the question.
+That dataset holds the source tables (`src__`) and the dbt models (`stg__`, `mrt__`). Prefer the `mrt__` tables,
+which are cleaned and tested, when one covers the question.
+
+`clinicaltrials_gov` and `hugging_face` haven't moved to this layout yet, so the template won't find their data.
+Name the old datasets in the query instead, such as `hugging_face_dev.models` or `hugging_face_dbt_dev.repos`.
 
 For a new area, create the folder with the pipeline's exact name.
 
@@ -51,7 +54,7 @@ data question end to end, use the `marimo-data-analysis` skill if it's available
 - **Save quota.** All queries in the project share about 30 GiB a day, scheduled runs included. Select only the
   columns you need. `LIMIT` usually doesn't reduce the scan. `run_query` prints the size of each scan and stops
   at 5 GiB.
-- **Use dev.** Change `env="dev"` to `"prod"` only if the user asks for prod data.
+- **Use dev.** Change `env="dev"` to `"prd"` only if the user asks for prd data.
 - **Commit code only.** Outputs, exports and data files are ignored by git. The repo is public, so keep project
   IDs, bucket names and emails out of cells.
 - **Packages:** use `uv add --dev <package>`, not marimo's installer, then restart the notebook.

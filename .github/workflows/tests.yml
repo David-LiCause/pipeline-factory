@@ -28,3 +28,14 @@ jobs:
           uv run dbt deps
           uv run dbt parse
           uv run sqlfluff lint .
+      # One dbt project per pipeline that has moved to the new structure.
+      - name: Check each pipeline's dbt project
+        env:
+          GCP_PROJECT_ID: not-used # parsing never connects
+        run: |
+          for project in pipelines/*/transform; do
+            options="--project-dir $project --profiles-dir shared/transform"
+            uv run dbt deps $options
+            uv run dbt parse $options
+          done
+          uv run sqlfluff lint pipelines

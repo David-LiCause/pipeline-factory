@@ -1,0 +1,4 @@
+# A dbt package with the macros every pipeline's own project uses. It has no models.
+name: shared
+version: "1.0.0"
+require-dbt-version: ">=1.12.0"

@@ -7,10 +7,22 @@ Copy `.env.example` to `.env` and fill it in, then log in once with `gcloud auth
 Your Google account needs permission to act as the agent service account.
 
 ```sh
-uv run python -m pipelines.cms_medicare_ncd            # load into dev
+uv run python -m shared.run pipeline cms_medicare_ncd          # every step, in dev
+uv run python -m shared.run ingest cms_medicare_ncd            # only load the source tables
+uv run python -m shared.run transform cms_medicare_ncd         # only build and test the dbt models
+uv run python -m shared.run pipeline cms_medicare_ncd --full   # drop saved state and redo everything
+uv run python -m shared.run ingest cms_medicare_ncd --limit 1  # into a local DuckDB file
+uv run pytest                                                  # tests, with no Google Cloud access
+```
+
+Everything a pipeline makes goes in one BigQuery dataset, `<pipeline>__dev` or `<pipeline>__prd`, which the run
+creates if it's missing. Always build models with `shared.run`, not `dbt` directly, so that dev tables expire.
+
+The other two pipelines haven't moved to this structure yet, so they use older commands:
+
+```sh
 uv run python -m pipelines.clinicaltrials_gov --full   # drop saved state and reload everything
 uv run python -m pipelines.hugging_face --limit 3      # 3 pages into a local DuckDB file
-uv run pytest                                          # tests, with no Google Cloud access
 ```
 
 In a Claude Code cloud session, skip the `.env` file and the login. Set `GCP_PROJECT_ID` and `GCP_BUCKET` as
@@ -20,19 +32,20 @@ Supabase export hasn't been tested there.
 
 Prod is loaded and exported only by the scheduled GitHub Actions workflows on `main`.
 
-## Building the dbt models
+## Building the older dbt models
 
-The dbt project in `transform/` turns each pipeline's raw tables into marts. Load the pipeline first, then:
+The dbt project in `transform/` turns the raw tables of ClinicalTrials.gov and Hugging Face into marts. Load the
+pipeline first, then:
 
 ```sh
 cd transform
 uv run dbt deps                                                       # once, to install packages
-uv run --env-file ../.env dbt build --select tag:cms_medicare_ncd     # build and test one pipeline in dev
+uv run --env-file ../.env dbt build --select tag:hugging_face         # build and test one pipeline in dev
 uv run --env-file ../.env dbt build --select tag:clinicaltrials_gov --full-refresh   # after a --full load
 uv run sqlfluff lint .                                                # check the SQL style
 ```
 
-Models go in a separate dataset for each pipeline, such as `cms_medicare_ncd_dbt_dev`. Terraform creates
+Models go in a separate dataset for each pipeline, such as `hugging_face_dbt_dev`. Terraform creates
 the datasets; dbt stops if one is missing. Prod is built only by the scheduled workflows, after the load.
 
 ## Exporting the marts
