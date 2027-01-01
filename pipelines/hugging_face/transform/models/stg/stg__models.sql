@@ -1,6 +1,6 @@
 with source as (
 
-    select * from {{ source('hugging_face', 'models') }}
+    select * from {{ source('hugging_face', 'src__models') }}
 
 ),
 
@@ -13,7 +13,7 @@ renamed as (
         library_name,
         gated != 'false' as is_gated,
         likes,
-        downloads,
+        downloads as downloads_30d,
         downloads_all_time,
         created_at,
         last_modified as last_modified_at

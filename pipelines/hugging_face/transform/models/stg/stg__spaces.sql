@@ -1,6 +1,6 @@
 with source as (
 
-    select * from {{ source('hugging_face', 'spaces') }}
+    select * from {{ source('hugging_face', 'src__spaces') }}
 
 ),
 

@@ -1,0 +1,35 @@
+models:
+  - name: int__repo_tasks
+    description: >
+      One row per model or dataset and each of its tasks. Repos with no task have one row, labeled
+      "No task given". Spaces aren't here, because they never have a task.
+    columns:
+      - name: repo_task_key
+        description: Key made from the repo type, repo ID and task.
+        data_tests: [unique, not_null]
+
+unit_tests:
+  - name: int__repo_tasks_has_every_task_of_a_dataset
+    description: A task listed twice counts once, and a repo with no task gets a label.
+    model: int__repo_tasks
+    given:
+      - input: ref('stg__models')
+        rows:
+          - {repo_id: a/model, task: text-generation, likes: 1, downloads_30d: 10}
+          - {repo_id: a/no-task, task: null, likes: 2, downloads_30d: 20}
+      - input: ref('stg__datasets')
+        rows:
+          - repo_id: a/two
+            tags: '["task_categories:robotics", "language:en", "task_categories:other", "task_categories:other"]'
+            likes: 3
+            downloads_30d: 30
+          - {repo_id: a/none, tags: '["language:en"]', likes: 4, downloads_30d: 40}
+          - {repo_id: a/missing, tags: null, likes: 5, downloads_30d: 50}
+    expect:
+      rows:
+        - {repo_type: model, repo_id: a/model, task: text-generation, likes: 1, downloads_30d: 10}
+        - {repo_type: model, repo_id: a/no-task, task: No task given, likes: 2, downloads_30d: 20}
+        - {repo_type: dataset, repo_id: a/two, task: robotics, likes: 3, downloads_30d: 30}
+        - {repo_type: dataset, repo_id: a/two, task: other, likes: 3, downloads_30d: 30}
+        - {repo_type: dataset, repo_id: a/none, task: No task given, likes: 4, downloads_30d: 40}
+        - {repo_type: dataset, repo_id: a/missing, task: No task given, likes: 5, downloads_30d: 50}

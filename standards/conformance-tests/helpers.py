@@ -23,7 +23,7 @@ sys.path.insert(0, str(PIPELINES_ROOT.parent))
 
 # Pipelines that haven't moved to this structure yet, and the code only they use. Take a name out
 # when its old code goes. test_repo.py fails if one stays here for too long.
-NOT_MOVED = {"clinicaltrials_gov", "hugging_face"}
+NOT_MOVED = {"clinicaltrials_gov"}
 OLD_FILES = {"common.py", "exports.py"}
 OLD_WORKFLOWS = {"load.yml", *(f"{name}.yml" for name in NOT_MOVED)}
 

@@ -1,12 +1,11 @@
 import json
-from dataclasses import replace
 from urllib.parse import parse_qs, urlparse
 
 import pytest
 from requests import Response, Session
 
-from pipelines import common
-from pipelines.hugging_face import pipeline as hf
+from pipelines.hugging_face.ingest import pipeline as hf
+from shared.settings import Run
 
 
 def repo(name, likes=0, **fields):
@@ -55,17 +54,16 @@ def api(monkeypatch):
     stub = Api()
     stub.listings, stub.requests = dict(Api.listings), []
     monkeypatch.setattr(Session, "send", lambda session, req, **kw: stub.send(session, req, **kw))
-    small = {name: replace(kind, min_rows=1) for name, kind in hf.KINDS.items()}
-    monkeypatch.setattr(hf, "KINDS", small)
+    monkeypatch.setattr(hf, "MIN_ROWS", dict.fromkeys(hf.MIN_ROWS, 1))
     return stub
 
 
 def ids(query, table):
-    return [name for (name,) in query(f"select id from {table} order by id")]
+    return [name for (name,) in query(f"select id from src__{table} order by id")]
 
 
 def test_keeps_repos_above_either_floor_once(local, api):
-    hf.run(common.Run(hf.NAME))
+    hf.run(Run(hf.NAME))
     assert ids(local, "models") == ["m1", "m2", "m3", "m5"]
     assert ids(local, "datasets") == ["d1", "d3"]
     assert ids(local, "spaces") == ["s1"]
@@ -73,37 +71,37 @@ def test_keeps_repos_above_either_floor_once(local, api):
 
 
 def test_a_second_run_replaces_the_first(local, api):
-    hf.run(common.Run(hf.NAME))
+    hf.run(Run(hf.NAME))
     api.listings["spaces", "likes"] = [[repo("s9", 8), repo("s2", 4)]]
-    hf.run(common.Run(hf.NAME))
+    hf.run(Run(hf.NAME))
     assert ids(local, "spaces") == ["s9"]
     assert ids(local, "models") == ["m1", "m2", "m3", "m5"]
 
 
 def test_fields_have_one_type(local, api):
-    hf.run(common.Run(hf.NAME))
-    assert local("select gated from models where id in ('m1', 'm3') order by id") == [
+    hf.run(Run(hf.NAME))
+    assert local("select gated from src__models where id in ('m1', 'm3') order by id") == [
         ("false",),
         ("auto",),
     ]
-    assert local("select trending_score from datasets order by id") == [(1.0,), (1.5,)]
-    assert local("select tags, card_data from spaces") == [('["a", "b"]', '{"sdk": "docker"}')]
+    assert local("select trending_score from src__datasets order by id") == [(1.0,), (1.5,)]
+    assert local("select tags, card_data from src__spaces") == [('["a", "b"]', '{"sdk": "docker"}')]
     columns = local("select column_name from information_schema.columns")
     assert not [name for (name,) in columns if "__v_" in name]
 
 
 @pytest.mark.parametrize("problem", ["bad page", "too few rows", "listing ends early"])
 def test_a_bad_run_leaves_the_last_snapshot(local, api, monkeypatch, problem):
-    hf.run(common.Run(hf.NAME))
+    hf.run(Run(hf.NAME))
     api.listings["spaces", "likes"] = [[repo("s9", 8), repo("s2", 4)]]
     if problem == "bad page":
         api.fail_on = ("models", "downloads", 1)
     elif problem == "too few rows":
-        monkeypatch.setitem(hf.KINDS, "datasets", replace(hf.KINDS["datasets"], min_rows=100))
+        monkeypatch.setitem(hf.MIN_ROWS, "src__datasets", 100)
     else:
         api.listings["datasets", "likes"] = [[repo("d3", 5)]]
-    with pytest.raises(Exception, match="404|Only 2 datasets|ended before reaching"):
-        hf.run(common.Run(hf.NAME))
+    with pytest.raises(Exception, match="404|src__datasets has 2 rows|ended before reaching"):
+        hf.run(Run(hf.NAME))
     assert ids(local, "spaces") == ["s1"]
 
 

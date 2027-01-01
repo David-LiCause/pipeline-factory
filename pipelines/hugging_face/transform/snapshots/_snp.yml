@@ -1,0 +1,17 @@
+snapshots:
+  - name: snp__repo_summary
+    description: >
+      Every version of each row in mrt__repo_summary since the first prd run, which is about one a
+      week. The current one has no dbt_valid_to. Hugging Face only gives downloads for the last 30
+      days, so this can't be rebuilt: never drop, rename or change the key of the prd table.
+    relation: ref('mrt__repo_summary')
+    config:
+      unique_key: repo_summary_key
+      # A task that no active repo uses any more closes, instead of staying current.
+      hard_deletes: invalidate
+      strategy: check
+      check_cols: [repo_count, downloads_30d, likes]
+    columns:
+      - name: dbt_scd_id
+        description: Key for one saved version of one row.
+        data_tests: [unique, not_null]

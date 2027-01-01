@@ -1,12 +1,12 @@
 models:
-  - name: stg_hugging_face__models
+  - name: stg__models
     description: One row per active model.
     columns:
       - name: repo_id
         description: Name of the repo, as author/name.
         data_tests: [unique, not_null]
 
-  - name: stg_hugging_face__datasets
+  - name: stg__datasets
     description: One row per active dataset.
     columns:
       - name: repo_id
@@ -14,8 +14,10 @@ models:
         data_tests: [unique, not_null]
       - name: task
         description: The first task category in the dataset's tags. Empty if it has none.
+      - name: tags
+        description: All of the dataset's tags, as JSON text.
 
-  - name: stg_hugging_face__spaces
+  - name: stg__spaces
     description: One row per active Space.
     columns:
       - name: repo_id
@@ -23,10 +25,10 @@ models:
         data_tests: [unique, not_null]
 
 unit_tests:
-  - name: datasets_use_the_first_task_tag
-    model: stg_hugging_face__datasets
+  - name: stg__datasets_use_the_first_task_tag
+    model: stg__datasets
     given:
-      - input: source('hugging_face', 'datasets')
+      - input: source('hugging_face', 'src__datasets')
         rows:
           - {id: a/two, tags: '["language:en", "task_categories:robotics", "task_categories:other"]'}
           - {id: a/none, tags: '["language:en"]'}

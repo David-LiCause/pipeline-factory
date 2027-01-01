@@ -18,12 +18,20 @@ from dlt.sources.helpers.requests import Response
 from dlt.sources.helpers.rest_client import RESTClient
 from dlt.sources.helpers.rest_client.paginators import HeaderLinkPaginator
 
-from pipelines import common
+from shared.ingest import runner
+from shared.settings import Run
 
 NAME = "hugging_face"
 API = "https://huggingface.co/api"
 PAGE_SIZE = 1000
 RESERVE = 10  # requests left unused in each rate-limit window, as the three tables load at once
+
+# About three quarters of normal. With fewer rows, the load stops before replacing anything.
+MIN_ROWS = {
+    "src__models": 260_000,
+    "src__datasets": 210_000,
+    "src__spaces": 13_000,
+}
 
 # A repo is active if it reaches either floor.
 FLOORS = {"downloads": 100, "likes": 5}
@@ -38,20 +46,16 @@ class Kind:
 
     sorts: list[str]  # read one listing per sort order, each down to its floor
     fields: list[str]
-    min_rows: int  # about half of a normal snapshot; fewer means something went wrong
 
 
 KINDS = {
     "models": Kind(
         ["downloads", "likes"],
         [*COMMON_FIELDS, *DOWNLOAD_FIELDS, "pipeline_tag", "library_name"],
-        150_000,
     ),
-    "datasets": Kind(
-        ["downloads", "likes"], [*COMMON_FIELDS, *DOWNLOAD_FIELDS, "description"], 120_000
-    ),
+    "datasets": Kind(["downloads", "likes"], [*COMMON_FIELDS, *DOWNLOAD_FIELDS, "description"]),
     # Spaces have no download counts, so likes are their only sign of activity.
-    "spaces": Kind(["likes"], [*COMMON_FIELDS, "sdk", "cardData"], 8_000),
+    "spaces": Kind(["likes"], [*COMMON_FIELDS, "sdk", "cardData"]),
 }
 
 
@@ -113,11 +117,6 @@ def table(kind: str) -> DltResource:
                 new = {repo["id"]: repo for repo in page if repo["id"] not in seen}
                 seen.update(new)
                 yield [to_row(repo) for repo in new.values()]
-        # Raising here stops the run before anything is loaded, so the last snapshot stays.
-        if len(seen) < KINDS[kind].min_rows:
-            raise RuntimeError(
-                f"Only {len(seen):,} {kind} found, expected at least {KINDS[kind].min_rows:,}"
-            )
 
     return dlt.resource(
         rows,
@@ -136,5 +135,6 @@ def active_repos() -> list[DltResource]:
     return [table(kind) for kind in KINDS]
 
 
-def run(run: common.Run) -> None:
-    common.load(common.build_pipeline(run, via_gcs=True), active_repos(), run)
+def run(run: Run) -> None:
+    pipeline = runner.build_pipeline(run, via_gcs=True)
+    runner.load(pipeline, active_repos(), run, min_rows=MIN_ROWS)
