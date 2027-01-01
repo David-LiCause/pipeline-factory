@@ -1,0 +1,58 @@
+# The same commands on a laptop and in GitHub Actions.
+#
+#   make run-pipeline name=cms_medicare_ncd
+#
+# Options for the run commands:
+#   env=prd   prd instead of dev. Refused unless it's GitHub Actions on main
+#   full=1    drop saved state and redo everything
+#   limit=3   run-ingest only: load 3 pages into a local DuckDB file
+# integration-tests also takes step=ingest, transform or export, and twice=1 to run it again.
+
+.PHONY: unit-tests lint pytest dbt-checks run-ingest run-transform run-export run-pipeline integration-tests
+
+# Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
+# shared.run checks them all, including whether prd is allowed.
+run = uv run python -m shared.run $(1) "$${name:?Add name=<pipeline>}" --env $(2) \
+	$(if $(filter 1,$(full)),--full) $${limit:+--limit "$$limit"}
+
+# Checks. None of them connect to Google Cloud.
+
+unit-tests: lint pytest dbt-checks ## Every check a pull request must pass
+
+lint: ## Python style
+	uv run ruff check .
+	uv run ruff format --check .
+
+pytest: ## Python tests
+	uv run pytest
+
+# Parsing needs these two set, but never connects. The last line checks the older project, until every
+# pipeline has moved.
+dbt-checks: export GCP_PROJECT_ID = not-used
+dbt-checks: export GCP_SERVICE_ACCOUNT = not-used
+dbt-checks: ## Parse every dbt project and check its SQL style
+	@set -e; for project in pipelines/*/transform; do \
+		echo "$$project"; \
+		uv run dbt deps --project-dir "$$project" --profiles-dir shared/transform; \
+		uv run dbt parse --project-dir "$$project" --profiles-dir shared/transform; \
+	done
+	uv run sqlfluff lint pipelines
+	cd transform && uv run dbt deps && uv run dbt parse && uv run sqlfluff lint .
+
+# Runs
+
+run-ingest: ## Load the source tables
+	@$(call run,ingest,"$${env:-dev}")
+
+run-transform: ## Build and test the dbt models
+	@$(call run,transform,"$${env:-dev}")
+
+run-export: ## Send the marts somewhere else
+	@$(call run,export,"$${env:-dev}")
+
+run-pipeline: ## All three, in order
+	@$(call run,pipeline,"$${env:-dev}")
+
+integration-tests: ## Run a pipeline, or one step of it, against the real services. Always in dev
+	@$(call run,"$${step:-pipeline}",dev)
+	$(if $(filter 1,$(twice)),@$(call run,"$${step:-pipeline}",dev))

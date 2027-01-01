@@ -7,16 +7,25 @@ Copy `.env.example` to `.env` and fill it in, then log in once with `gcloud auth
 Your Google account needs permission to act as the agent service account.
 
 ```sh
-uv run python -m shared.run pipeline cms_medicare_ncd          # every step, in dev
-uv run python -m shared.run ingest cms_medicare_ncd            # only load the source tables
-uv run python -m shared.run transform cms_medicare_ncd         # only build and test the dbt models
-uv run python -m shared.run pipeline cms_medicare_ncd --full   # drop saved state and redo everything
-uv run python -m shared.run ingest cms_medicare_ncd --limit 1  # into a local DuckDB file
-uv run pytest                                                  # tests, with no Google Cloud access
+make run-pipeline name=cms_medicare_ncd         # every step, in dev
+make run-ingest name=cms_medicare_ncd           # only load the source tables
+make run-transform name=cms_medicare_ncd        # only build and test the dbt models
+make run-export name=<pipeline>                 # only send the marts somewhere else, if it has an export
+make run-pipeline name=cms_medicare_ncd full=1  # drop saved state and redo everything
+make run-ingest name=cms_medicare_ncd limit=1   # into a local DuckDB file
 ```
 
 Everything a pipeline makes goes in one BigQuery dataset, `<pipeline>__dev` or `<pipeline>__prd`, which the run
-creates if it's missing. Always build models with `shared.run`, not `dbt` directly, so that dev tables expire.
+creates if it's missing. Always build models with `make`, not `dbt` directly, so that dev tables expire.
+
+To check a change:
+
+```sh
+make unit-tests                                        # every check a pull request must pass, with no Google Cloud access
+make integration-tests name=cms_medicare_ncd twice=1   # run it in dev twice, to check that nothing is duplicated
+```
+
+`make lint`, `make pytest` and `make dbt-checks` run one part of `unit-tests`.
 
 The other two pipelines haven't moved to this structure yet, so they use older commands:
 

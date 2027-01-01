@@ -36,8 +36,13 @@ def test_the_dataset_comes_first_then_every_dbt_command(calls):
 
 
 def test_full_rebuilds_everything(calls):
-    dbt.run(Run("trials", env="prd", full=True))
-    assert calls.made[-1].startswith("dbt build --full-refresh ")
+    dbt.run(Run("trials", full=True))
+    assert calls.made[-1].startswith("dbt build --full-refresh --project-dir")
+
+
+def test_prd_skips_unit_tests(calls):
+    dbt.run(Run("trials", env="prd"))
+    assert calls.made[-1].startswith("dbt build --exclude-resource-type unit_test ")
     assert calls.made[-1].endswith("--target prd")
 
 

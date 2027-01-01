@@ -14,7 +14,11 @@ def run(run: Run) -> None:
     bigquery.ensure_datasets(run)
     dbt(run, "deps")
     dbt(run, "source", "freshness")
-    dbt(run, "build", *(["--full-refresh"] if run.full else []))
+    options = ["--full-refresh"] if run.full else []
+    if run.env == "prd":
+        # Unit tests check the SQL against made-up rows, so they only belong before merging.
+        options += ["--exclude-resource-type", "unit_test"]
+    dbt(run, "build", *options)
 
 
 def dbt(run: Run, *command: str) -> None:
