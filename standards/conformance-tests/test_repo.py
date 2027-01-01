@@ -93,6 +93,7 @@ def test_the_checks_that_the_ruleset_requires_keep_their_names():
         ("conftest.py", True),
         ("pipelines/cms_medicare_ncd/ingest/pipeline.py", False),
         ("pipelines/cms_medicare_ncd/transform/README.md", False),
+        ("apps/README.md", False),
         ("notebooks/cms_medicare_ncd/profile.py", False),
         ("docs/README.md", False),
         ("uv.lock", False),

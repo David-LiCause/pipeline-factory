@@ -7,7 +7,13 @@ its README. AI writes the code to match.
 
 ```
 pipelines/<pipeline>/   README.md, ingest/ (dlt), transform/ (dbt), export/ (dlt), tests/
-shared/                 code every pipeline uses, including the command line
+shared/                 code every pipeline uses
+  ingest/ export/       the load and export runners
+  transform/            the shared dbt package
+  clients/              BigQuery, Cloud Storage and Supabase
+  *.py                  the command line, settings, data checks, dbt runner, metrics, compare and test fixtures
+  tests/                tests of the shared code
+apps/                   the web app. Only a placeholder for now
 standards/              how to build a pipeline: docs, templates and conformance tests
 notebooks/<pipeline>/   marimo notebooks for exploring data
 infrastructure/         Terraform. Only the owner changes it

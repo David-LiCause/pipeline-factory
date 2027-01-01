@@ -204,6 +204,6 @@ every pipeline. The pattern is in `.github/workflows/pr-manual-approval-gate.yml
 | `README.md`, `AGENTS.md` (root) | What the project is, and the instructions agents follow |
 | `Makefile`, `pyproject.toml`, `.python-version`, `.gitignore`, `.sqlfluff`, `.sqlfluffignore` | Commands, dependencies and tool settings |
 
-**Open:** the rest of `pipelines/`, `notebooks/`, `docs/` and `uv.lock`, which is generated from `pyproject.toml`.
+**Open:** the rest of `pipelines/`, `apps/`, `notebooks/`, `docs/` and `uv.lock`, which is generated from `pyproject.toml`.
 
 The gate prevents accidents, not misuse: agents use the owner's GitHub login, so never approve or merge anything yourself.

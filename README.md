@@ -35,7 +35,8 @@ Two skills do the building in steps 2, 3 and 5. `/build-next-project` takes one 
 `/build-next-issue` builds the next ready ticket. I ask for changes by leaving a comment on the pull request.
 
 The full process is in [`standards/docs/process.md`](standards/docs/process.md), and the rest of the rules are in
-[`standards/`](standards/AGENTS.md).
+[`standards/`](standards/AGENTS.md). [`AGENTS.md`](AGENTS.md#layout) shows what each folder is for. A web app will go in
+[`apps/`](apps/README.md), which is only a placeholder for now.
 
 ## Setup
 
