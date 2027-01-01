@@ -31,6 +31,9 @@ shared code, standards and READMEs wait for my approval.
 5. **Build transform, then export:** AI makes the code match the README, and reports on each rule.
 6. **Launch:** I start the first prd runs, then turn on the schedule.
 
+Two skills do the building in steps 2, 3 and 5. `/build-next-project` takes one pipeline as far as it can go without me, and
+`/build-next-issue` builds the next ready ticket. I ask for changes by leaving a comment on the pull request.
+
 The full process is in [`standards/docs/process.md`](standards/docs/process.md), and the rest of the rules are in
 [`standards/`](standards/AGENTS.md).
 

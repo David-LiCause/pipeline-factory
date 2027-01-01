@@ -10,30 +10,13 @@ Most of this has moved to [`standards/`](../standards/AGENTS.md), so each rule i
 | Shared ingest and export code | [`ingest.md`](../standards/docs/ingest.md), [`export.md`](../standards/docs/export.md) |
 | dbt project structure | [`transform.md`](../standards/docs/transform.md) |
 | Testing, conformance tests, Makefile, GitHub Actions | [`testing.md`](../standards/docs/testing.md) |
-| Development process, build PRs, protected paths | [`process.md`](../standards/docs/process.md) |
+| Development process, skills, build PRs, protected paths | [`process.md`](../standards/docs/process.md) |
 
 What's left is here because it isn't built yet.
 
 ## Web app (on the shelf)
 
 It would go in `apps/`, similar to Workflow Factory's: `api/` for the backend and `web/` for the frontend.
-
-## Skills
-
-Eight are built, and [`process.md`](../standards/docs/process.md) lists them. Two are left, for automation:
-
-| Skill | What it does |
-| --- | --- |
-| `build-next-issue` | Picks the next ready ticket, or a PR where the owner requested changes, and runs the matching skill |
-| `build-next-project` | Runs all the ready build skills for one pipeline, in order |
-
-**`build-next-project` has two parts,** with the business rules interview between them:
-
-- **Part 1,** once the intent PR is merged: `build-ingest`, then `profile-data`.
-- **Part 2,** once the business rules PR and all ingest PRs are merged: `build-transform`, then `build-export`.
-- **It works out which part to run** from the open tickets, and always stops at the interview.
-- **Within a part, it doesn't wait for a merge.** The second skill only needs the data the first one left in dev. If
-  review changes the first PR, the second may need a rerun.
 
 ## Python models in dbt (later)
 

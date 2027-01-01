@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge *)",
+      "Bash(gh api *pulls/*/merge*)",
+      "Bash(gh api */merges*)",
+      "Bash(gh api *mergePullRequest*)",
+      "Bash(gh api *PullRequestAutoMerge*)",
+      "mcp__*merge_pull_request*",
+      "mcp__*auto_merge*",
+
+      "Bash(gh api *pending_deployments*)",
+      "Bash(gh api *deployment_protection_rule*)",
+      "Bash(gh pr review *--approve*)",
+
+      "Bash(gh workflow run *)",
+      "Bash(gh workflow enable *)",
+      "Bash(gh run rerun *)",
+      "Bash(gh api */dispatches*)",
+      "Bash(gh api *actions/workflows/*/enable*)",
+      "Bash(gh api *actions/*/rerun*)",
+
+      "Bash(git push * main)",
+      "Bash(git push * main *)",
+      "Bash(git push *:main*)",
+      "Bash(git push *refs/heads/main*)",
+      "Bash(gh api *git/refs/heads/main*)"
+    ]
+  }
+}
