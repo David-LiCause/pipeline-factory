@@ -10,5 +10,7 @@ models:
   clinicaltrials_gov:
     stg:
       +materialized: view
+    int:
+      +materialized: view
     mrt:
       +materialized: table

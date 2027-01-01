@@ -9,7 +9,7 @@ renamed as (
 
     select
         _dlt_id as dlt_id,
-        _dlt_root_id as trial_dlt_id,
+        _dlt_parent_id as trial_dlt_id,
         value as condition_name
 
     from source

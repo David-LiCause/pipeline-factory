@@ -1,16 +1,39 @@
 models:
   - name: mrt__trials
     description: >
-      One row per sepsis trial. Built incrementally: each run updates only the trials dlt has written
-      since the last one. After reloading with --full, build with --full-refresh, or trials removed
-      from the source stay here.
+      One row per trial that ClinicalTrials.gov finds for "sepsis", rebuilt on each run. About a
+      quarter are about a related condition, so filter on mentions_sepsis for the rest. Past values
+      are in snp__trials.
     columns:
       - name: nct_id
         description: ClinicalTrials.gov ID of the trial.
         data_tests: [unique, not_null]
-      - name: overall_status
-        description: Current recruitment status. Past values are in snp__trials.
+      - name: title
+        description: The trial's short title.
+      - name: mentions_sepsis
+        description: >
+          Whether the title or a condition says "sepsis" or "septic". Words such as "antiseptic"
+          don't count.
         data_tests: [not_null]
+      - name: overall_status
+        description: >
+          Recruitment status, as the source gives it. UNKNOWN means it should have finished, but the
+          sponsor hasn't confirmed its status for over two years.
+        data_tests: [not_null]
+      - name: is_open
+        description: >
+          Whether the trial is planned, recruiting or under way, and the month it's due to finish
+          hasn't ended. Some trials keep an open status for years after that.
+        data_tests: [not_null]
+      - name: study_type
+        description: >
+          INTERVENTIONAL, OBSERVATIONAL or EXPANDED_ACCESS. Nearly half are observational.
+      - name: enrollment_count
+        description: >
+          People in the trial: the real number or an estimate, as enrollment_type says. Don't add the
+          two together. Withdrawn trials have 0.
+      - name: enrollment_type
+        description: ACTUAL or ESTIMATED. Empty for some older trials.
       - name: start_date
         description: The first of the month if the source gives only a year and month.
       - name: primary_completion_date
@@ -19,11 +42,11 @@ models:
         description: Actual or expected. The first of the month if only a year and month are given.
       - name: last_updated_at
         description: Date the trial was last updated, as midnight UTC.
-      - name: dlt_load_id
-        description: The dlt load that last wrote the trial. Used to find new rows.
 
   - name: mrt__trial_conditions
-    description: One row per trial and condition. Names are as the sponsor wrote them.
+    description: >
+      One row per trial and condition. Names are as the sponsor wrote them, so one condition can have
+      several names.
     columns:
       - name: trial_condition_key
         description: Key made from the trial ID and condition name.
@@ -39,3 +62,49 @@ models:
       - name: condition_name
         description: A condition the trial studies.
         data_tests: [not_null]
+
+unit_tests:
+  - name: mrt__trials_marks_trials_that_mention_sepsis
+    description: The word can be in the title or in any condition. Trials without it stay.
+    model: mrt__trials
+    given:
+      - input: ref('stg__trials')
+        rows:
+          - {nct_id: NCT1, dlt_id: a, title: Early Sepsis Care, overall_status: COMPLETED}
+          - {nct_id: NCT2, dlt_id: b, title: Fluids in Shock, overall_status: COMPLETED}
+          - {nct_id: NCT3, dlt_id: c, title: Malaria in Children, overall_status: COMPLETED}
+          - {nct_id: NCT4, dlt_id: d, title: Antiseptic Skin Wipes, overall_status: COMPLETED}
+      - input: ref('stg__conditions')
+        rows:
+          - {trial_dlt_id: b, condition_name: Hypotension}
+          - {trial_dlt_id: b, condition_name: Septic Shock}
+          - {trial_dlt_id: b, condition_name: Urosepsis}
+          - {trial_dlt_id: c, condition_name: Malaria}
+          - {trial_dlt_id: d, condition_name: Antisepsis}
+    expect:
+      rows:
+        - {nct_id: NCT1, mentions_sepsis: true}
+        - {nct_id: NCT2, mentions_sepsis: true}
+        - {nct_id: NCT3, mentions_sepsis: false}
+        - {nct_id: NCT4, mentions_sepsis: false}
+
+  - name: mrt__trials_closes_trials_that_are_overdue
+    description: An open status isn't enough if the trial should have finished.
+    model: mrt__trials
+    given:
+      - input: ref('stg__trials')
+        rows:
+          - {nct_id: NCT1, dlt_id: a, title: A, overall_status: RECRUITING, completion_date: "2999-01-01"}
+          - {nct_id: NCT2, dlt_id: b, title: B, overall_status: RECRUITING, completion_date: "2020-01-01"}
+          - {nct_id: NCT3, dlt_id: c, title: C, overall_status: RECRUITING, completion_date: null}
+          - {nct_id: NCT4, dlt_id: d, title: D, overall_status: UNKNOWN, completion_date: "2999-01-01"}
+          - {nct_id: NCT5, dlt_id: e, title: E, overall_status: ACTIVE_NOT_RECRUITING, completion_date: "2999-01-01"}
+      - input: ref('stg__conditions')
+        rows: []
+    expect:
+      rows:
+        - {nct_id: NCT1, is_open: true}
+        - {nct_id: NCT2, is_open: false}
+        - {nct_id: NCT3, is_open: true}
+        - {nct_id: NCT4, is_open: false}
+        - {nct_id: NCT5, is_open: true}

@@ -9,7 +9,6 @@ renamed as (
     select
         nct_id,
         _dlt_id as dlt_id,
-        _dlt_load_id as dlt_load_id,
 
         protocol_section__identification_module__brief_title as title,
         protocol_section__status_module__overall_status as overall_status,
@@ -32,7 +31,7 @@ renamed as (
         cast(protocol_section__status_module__study_first_post_date_struct__date as date)
             as first_posted_date,
 
-        -- The source only gives a date. The snapshot needs a timestamp, so this is midnight UTC.
+        -- The source only gives a date, so this is midnight UTC.
         cast(last_update_post_date as timestamp) as last_updated_at
 
     from source

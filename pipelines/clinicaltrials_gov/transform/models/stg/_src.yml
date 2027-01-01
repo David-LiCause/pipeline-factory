@@ -1,6 +1,6 @@
 sources:
   - name: clinicaltrials_gov
-    description: Sepsis trials from the ClinicalTrials.gov API, merged by trial ID by dlt.
+    description: Sepsis trials from the ClinicalTrials.gov API, as a full copy that dlt replaces on each load.
     schema: "{{ project_name ~ '__' ~ target.name }}"
     tables:
       - name: src__studies

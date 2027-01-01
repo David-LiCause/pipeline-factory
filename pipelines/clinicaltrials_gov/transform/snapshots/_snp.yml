@@ -1,15 +1,35 @@
 snapshots:
   - name: snp__trials
     description: >
-      Every version of each trial seen since the snapshot started, including its status. The current
-      version has no dbt_valid_to. The source overwrites old values, so this can't be rebuilt: never
-      drop the prd table.
-    relation: ref('stg__trials')
+      Every version of each trial seen since the first prd run, including its status. The current one
+      has no dbt_valid_to, and dbt_valid_from is when a run first saw it. The source only keeps the
+      latest values, so this can't be rebuilt: never drop, rename or change the key of the prd table.
+    relation: ref('int__trials')
     config:
       unique_key: nct_id
-      strategy: timestamp
-      updated_at: last_updated_at
+      # A trial that leaves the source gets one more version, with dbt_is_deleted = 'True'.
+      hard_deletes: new_record
+      # last_updated_at is left out, because it can move when nothing here has changed.
+      strategy: check
+      check_cols:
+        - title
+        - overall_status
+        - why_stopped
+        - study_type
+        - enrollment_count
+        - enrollment_type
+        - lead_sponsor
+        - lead_sponsor_class
+        - has_results
+        - start_date
+        - primary_completion_date
+        - completion_date
+        - first_posted_date
     columns:
       - name: dbt_scd_id
-        description: Key for one version of one trial.
+        description: Key for one saved version of one trial.
         data_tests: [unique, not_null]
+      - name: dbt_is_deleted
+        description: >
+          Text, "True" or "False". True means the trial left ClinicalTrials.gov, or no longer comes up
+          for "sepsis".
