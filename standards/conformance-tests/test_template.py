@@ -345,6 +345,14 @@ def test_a_readme_in_the_wrong_format_is_explained(old, new, message):
     assert any(message in problem for problem in problems), problems
 
 
+def test_the_examples_in_the_standards_follow_the_format():
+    docs = ROOT / "standards/docs"
+    example = (docs / "pipeline.md").read_text().split("```\n")[3]
+    assert helpers.parse_readme(example, "coverage_policies").problems == []
+    questions = (docs / "process.md").read_text().split("```\n")[1]
+    assert helpers.parse_readme(f"{GOOD}\n{questions}", "demo").problems == []
+
+
 def test_groups_and_nested_lists_belong_to_their_entry():
     entries = {"src__studies": {}, "src__studies__arms": {}, "mrt__eligibility": {}}
     assert helpers.entry_for("src__studies__conditions", entries) == "src__studies"
