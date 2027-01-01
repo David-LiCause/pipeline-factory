@@ -1,12 +1,12 @@
 with trials as (
 
-    select * from {{ ref('stg_clinicaltrials_gov__trials') }}
+    select * from {{ ref('stg__trials') }}
 
 ),
 
 conditions as (
 
-    select * from {{ ref('stg_clinicaltrials_gov__conditions') }}
+    select * from {{ ref('stg__conditions') }}
 
 ),
 

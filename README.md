@@ -20,7 +20,7 @@ shared code, standards and READMEs wait for my approval.
 | --- | --- | --- |
 | [`cms_medicare_ncd`](pipelines/cms_medicare_ncd/README.md) | What Medicare covers nationally | README waiting for my answers. Not in prd yet |
 | [`hugging_face`](pipelines/hugging_face/README.md) | Popular AI models, datasets and Spaces | README waiting for my answers. Not in prd yet |
-| `clinicaltrials_gov` | Sepsis trials | Older structure, turned off |
+| [`clinicaltrials_gov`](pipelines/clinicaltrials_gov/README.md) | Sepsis trials | README waiting for my answers. Not in prd yet |
 
 ## How a pipeline gets built
 
@@ -56,13 +56,3 @@ make metrics name=cms_medicare_ncd          # what the last dev run cost, and te
 ```
 
 [`testing.md`](standards/docs/testing.md) has the rest. To explore data, run `/bigquery-notebook` in Claude Code.
-
-## The older pipeline
-
-Until it moves, `clinicaltrials_gov` uses its own commands:
-
-```sh
-uv run python -m pipelines.clinicaltrials_gov          # load into dev. Add --full to reload everything
-(cd transform && uv run dbt deps && uv run --env-file ../.env dbt build --select tag:clinicaltrials_gov)
-uv run python -m pipelines.clinicaltrials_gov.export   # send the finished table to Supabase
-```

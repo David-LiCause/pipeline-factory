@@ -1,11 +1,11 @@
 sources:
   - name: clinicaltrials_gov
-    description: Sepsis trials from the ClinicalTrials.gov API, merged by trial ID by dlt.
-    schema: "{{ 'clinicaltrials_gov' if target.name == 'prod' else 'clinicaltrials_gov_dev' }}"
+    description: Sepsis trials from the ClinicalTrials.gov API, as a full copy that dlt replaces on each load.
+    schema: "{{ project_name ~ '__' ~ target.name }}"
     tables:
-      - name: studies
+      - name: src__studies
         description: One row per trial.
-      - name: studies__protocol_section__conditions_module__conditions
+      - name: src__studies__protocol_section__conditions_module__conditions
         description: One row per trial and condition. dlt splits the list out of each trial.
       - name: _dlt_loads
         description: One row per completed dlt load. Loads run daily.

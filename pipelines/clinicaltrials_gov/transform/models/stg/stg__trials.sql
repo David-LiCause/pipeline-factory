@@ -1,6 +1,6 @@
 with source as (
 
-    select * from {{ source('clinicaltrials_gov', 'studies') }}
+    select * from {{ source('clinicaltrials_gov', 'src__studies') }}
 
 ),
 
@@ -9,7 +9,6 @@ renamed as (
     select
         nct_id,
         _dlt_id as dlt_id,
-        _dlt_load_id as dlt_load_id,
 
         protocol_section__identification_module__brief_title as title,
         protocol_section__status_module__overall_status as overall_status,
@@ -21,16 +20,18 @@ renamed as (
         protocol_section__sponsor_collaborators_module__lead_sponsor__class as lead_sponsor_class,
         has_results,
 
-        {{ partial_date('protocol_section__status_module__start_date_struct__date') }}
+        {{ shared.partial_date('protocol_section__status_module__start_date_struct__date') }}
             as start_date,
-        {{ partial_date('protocol_section__status_module__primary_completion_date_struct__date') }}
+        {{ shared.partial_date(
+            'protocol_section__status_module__primary_completion_date_struct__date'
+        ) }}
             as primary_completion_date,
-        {{ partial_date('protocol_section__status_module__completion_date_struct__date') }}
+        {{ shared.partial_date('protocol_section__status_module__completion_date_struct__date') }}
             as completion_date,
         cast(protocol_section__status_module__study_first_post_date_struct__date as date)
             as first_posted_date,
 
-        -- The source only gives a date. The snapshot needs a timestamp, so this is midnight UTC.
+        -- The source only gives a date, so this is midnight UTC.
         cast(last_update_post_date as timestamp) as last_updated_at
 
     from source

@@ -1,0 +1,7 @@
+models:
+  - name: int__trials
+    description: One row per trial, with only what snp__trials should save.
+    columns:
+      - name: nct_id
+        description: ClinicalTrials.gov ID of the trial.
+        data_tests: [unique, not_null]
