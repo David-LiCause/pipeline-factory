@@ -1,0 +1,85 @@
+# Runs a whole pipeline: ingest, then transform, then export if it has one. Each starts only if the
+# one before it passed, so a bad build is never exported. A schedule or integration-tests.yml calls this.
+# It does the same as `make run-pipeline`, as separate jobs. Keep the order the same in shared/run.py.
+#
+# To fix a temporary failure, use "Re-run failed jobs". After a code fix, start a new run instead,
+# because a rerun uses the old commit.
+name: "Run: pipeline"
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: A folder in pipelines/
+        required: true
+        type: string
+      env:
+        description: dev or prd. There's no default, so nothing uses prd by accident
+        required: true
+        type: string
+      full:
+        description: Drop saved state and redo everything
+        default: false
+        type: boolean
+    secrets:
+      GCP_PROJECT_ID:
+        required: true
+      GCP_BUCKET:
+        required: true
+      GCP_SERVICE_ACCOUNT:
+        required: true
+      GCP_LOGIN_PROVIDER:
+        required: true
+      HF_TOKEN:
+        required: false
+      SUPABASE_DB_URL:
+        required: false
+
+permissions:
+  contents: read
+  id-token: write # to log in to Google Cloud without a stored key
+
+jobs:
+  ingest:
+    name: Ingest
+    uses: ./.github/workflows/run-ingest.yml
+    with:
+      name: ${{ inputs.name }}
+      env: ${{ inputs.env }}
+      full: ${{ inputs.full }}
+    secrets:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      HF_TOKEN: ${{ secrets.HF_TOKEN }}
+
+  transform:
+    name: Transform
+    needs: ingest
+    uses: ./.github/workflows/run-transform.yml
+    with:
+      name: ${{ inputs.name }}
+      env: ${{ inputs.env }}
+      full: ${{ inputs.full }}
+    secrets:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+
+  export:
+    name: Export
+    needs: transform
+    if: needs.transform.outputs.has_export == 'true'
+    uses: ./.github/workflows/run-export.yml
+    with:
+      name: ${{ inputs.name }}
+      env: ${{ inputs.env }}
+      full: ${{ inputs.full }}
+    secrets:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

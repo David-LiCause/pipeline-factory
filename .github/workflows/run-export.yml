@@ -1,0 +1,68 @@
+# Sends a pipeline's marts somewhere else. run-pipeline.yml calls this.
+name: "Run: export"
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: A folder in pipelines/
+        required: true
+        type: string
+      env:
+        description: dev or prd. There's no default, so nothing uses prd by accident
+        required: true
+        type: string
+      full:
+        description: Drop saved state and redo everything
+        default: false
+        type: boolean
+    secrets:
+      GCP_PROJECT_ID:
+        required: true
+      GCP_BUCKET:
+        required: true
+      GCP_SERVICE_ACCOUNT:
+        required: true
+      GCP_LOGIN_PROVIDER:
+        required: true
+      SUPABASE_DB_URL:
+        required: false
+
+permissions:
+  contents: read
+  id-token: write # to log in to Google Cloud without a stored key
+
+env:
+  UV_LOCKED: "1"
+  UV_NO_DEV: "1"
+
+# Logs become public with the repo. Print counts and table names, never rows or settings, and never
+# upload dbt's target/ folder or dlt's files: they hold the project ID.
+jobs:
+  export:
+    name: Export
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Stop unless this is main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Google Cloud only accepts logins from main. Test other branches from a laptop."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: ${{ secrets.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ secrets.GCP_LOGIN_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make run-export
+        env: # inputs go here, never in the command, so they can't run code
+          name: ${{ inputs.name }}
+          env: ${{ inputs.env }}
+          full: ${{ inputs.full && '1' || '' }}
+          GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+          GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
