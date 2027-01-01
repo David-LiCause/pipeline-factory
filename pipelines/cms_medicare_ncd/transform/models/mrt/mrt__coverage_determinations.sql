@@ -30,10 +30,18 @@ final as (
         latest_versions.coverage_level,
         latest_versions.item_description,
         latest_versions.indications_and_limitations,
+
+        -- CMS often only marks a retired policy in its title. For NCD 38, only the text says so.
+        (
+            regexp_contains(latest_versions.title, r'(?i)\bretired\b')
+            or coalesce(latest_versions.termination_date <= current_date(), false)
+            or latest_versions.ncd_id = '38'
+        ) as is_retired,
         latest_versions.is_under_review,
-        latest_versions.effective_date,
+        latest_versions.version_effective_date,
         latest_versions.implementation_date,
-        latest_versions.termination_date
+        latest_versions.termination_date,
+        latest_versions.last_updated_at
 
     from latest_versions
     left join publications

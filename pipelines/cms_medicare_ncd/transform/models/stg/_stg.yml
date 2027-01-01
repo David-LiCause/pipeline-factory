@@ -5,6 +5,13 @@ models:
       - name: determination_version_key
         description: Key made from the NCD ID and version number.
         data_tests: [unique, not_null]
+      - name: coverage_level_code
+        description: CMS code for the coverage level. A new one stops the run before the marts.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["1", "2", "3", "4"]
 
   - name: stg__determination_categories
     description: One row per NCD version and benefit category.
@@ -26,3 +33,57 @@ models:
       - name: publication_code
         description: CMS code for the manual.
         data_tests: [unique, not_null]
+
+unit_tests:
+  - name: stg__determinations_cleans_each_column
+    description: >
+      Blank text and dates become null, HTML stays, code 4 gets its own label, and the last update
+      is the later of two timestamps.
+    model: stg__determinations
+    given:
+      - input: source('cms_medicare_ncd', 'src__ncd_trkg')
+        rows:
+          - ncd_id: "1"
+            ncd_vrsn_num: "10"
+            cvrg_lvl_cd: "4"
+            itm_srvc_desc: " "
+            indctn_lmtn: "<p>Covered <b>only</b> if</p>"
+            under_rvw: "True"
+            ncd_efctv_dt: "2023-04-10 00:00:00"
+            ncd_impltn_dt: ""
+            ncd_trmntn_dt: ""
+            last_updt_tmstmp: "2026-01-02 03:04:05"
+            last_clrnc_tmstmp: "2026-01-01 00:00:00"
+          - ncd_id: "2"
+            ncd_vrsn_num: "1"
+            cvrg_lvl_cd: "1"
+            itm_srvc_desc: "Plain"
+            indctn_lmtn: ""
+            under_rvw: "False"
+            ncd_efctv_dt: "1966-01-01 00:00:00"
+            ncd_impltn_dt: "1966-01-02 00:00:00"
+            ncd_trmntn_dt: "2021-01-01 00:00:00"
+            last_updt_tmstmp: "2025-01-01 00:00:00"
+            last_clrnc_tmstmp: "2026-02-01 00:00:00.120000"
+    expect:
+      rows:
+        - ncd_id: "1"
+          version_number: 10
+          coverage_level: no national policy
+          item_description: null
+          indications_and_limitations: "<p>Covered <b>only</b> if</p>"
+          is_under_review: true
+          version_effective_date: "2023-04-10"
+          implementation_date: null
+          termination_date: null
+          last_updated_at: "2026-01-02 03:04:05"
+        - ncd_id: "2"
+          version_number: 1
+          coverage_level: full
+          item_description: Plain
+          indications_and_limitations: null
+          is_under_review: false
+          version_effective_date: "1966-01-01"
+          implementation_date: "1966-01-02"
+          termination_date: "2021-01-01"
+          last_updated_at: "2026-02-01 00:00:00.120000"

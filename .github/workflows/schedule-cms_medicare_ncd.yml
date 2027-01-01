@@ -1,0 +1,33 @@
+# Runs cms_medicare_ncd in prd. Only by hand for now: the schedule is added at launch, after the
+# first prd run passes.
+name: "Schedule: cms_medicare_ncd"
+
+on:
+  workflow_dispatch:
+    inputs:
+      full:
+        description: Drop saved state and reload everything
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: cms_medicare_ncd-prd
+  queue: max # wait for the run in progress; without this, a new run cancels one that's waiting
+
+jobs:
+  pipeline:
+    name: Pipeline
+    uses: ./.github/workflows/run-pipeline.yml
+    with:
+      name: cms_medicare_ncd
+      env: prd
+      full: ${{ inputs.full || false }}
+    secrets: # only what this pipeline uses
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
