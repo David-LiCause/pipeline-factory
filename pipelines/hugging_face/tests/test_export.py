@@ -13,9 +13,9 @@ def repos(*counts):
         {
             "repo_summary_key": f"k{i}",
             "repo_type": "model",
-            "task": None,
+            "task": "No task given",
             "repo_count": n,
-            "downloads": 1,
+            "downloads_30d": 1,
             "likes": 1,
         }
         for i, n in enumerate(counts)

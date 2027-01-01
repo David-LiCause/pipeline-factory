@@ -17,10 +17,10 @@ COLUMNS = {
     "repo_type": {"data_type": "text"},
     "task": {"data_type": "text"},
     "repo_count": {"data_type": "bigint"},
-    "downloads": {"data_type": "bigint"},
+    "downloads_30d": {"data_type": "bigint"},
     "likes": {"data_type": "bigint"},
 }
-MAX_ROWS = 100_000  # a normal summary has about 100
+MAX_ROWS = 100_000  # a normal summary has about 115
 
 
 def query(run: Run) -> str:
