@@ -15,9 +15,18 @@ labels: ai-task
 
 ## Goal
 
-<!-- One or two sentences. The pipeline's README has the business rules, so link to its section, don't repeat them. -->
+<!-- One or two sentences: what this adds, and why it's needed -->
+
+## Scope
+
+<!-- Which section of the pipeline's README to build. Link to it, don't repeat its business rules. For a change or a fix,
+     say which rules, tables or files. -->
 
 ## Acceptance criteria
 
-- [ ] Every business rule in that section has a status in the pull request
-- [ ] <!-- Something else a reviewer can check -->
+- [ ] Every business rule in scope has a status in the pull request
+- [ ] <!-- Something else a reviewer can check, such as a target for cost or coverage if the owner set one -->
+
+## Out of scope
+
+<!-- What to leave alone, such as another step or a later ticket, or "None" -->

@@ -118,9 +118,9 @@ def test_the_table_is_ready_to_paste(monkeypatch, capsys):
     monkeypatch.setattr(metrics, "python_coverage", lambda tests, code: f"{tests} {code}")
     metrics.main(["shared"])
     assert capsys.readouterr().out.splitlines() == [
-        "| | Result | Before |",
-        "| --- | --- | --- |",
-        "| **Python coverage** | shared/tests ['shared'] | |",
+        "| | Result | Before | Target |",
+        "| --- | --- | --- | --- |",
+        "| **Python coverage** | shared/tests ['shared'] | | |",
     ]
     with pytest.raises(SystemExit):
         metrics.main(["nope"])

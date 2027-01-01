@@ -5,11 +5,13 @@ title: "[Human] <task>"
 labels: human-task
 ---
 
+<!-- Keep it short: one task, readable in a minute. -->
+
 **Never put keys, passwords, email addresses, project IDs or database URLs in this issue.**
 
 ## Task
 
-<!-- One or two sentences -->
+<!-- One or two sentences: what needs to be done -->
 
 ## Why a human
 
@@ -21,8 +23,8 @@ labels: human-task
 
 ## Steps
 
-<!-- Exact and in order: where to go, what to click or run, and the name of each setting, with the least access that
-     works. End with a step that confirms it worked. -->
+<!-- Exact and in order: where to go, what to click or run, the name of each setting and where to save it, with the
+     least access that works. End with a step that confirms it worked. -->
 
 - [ ] 
 - [ ] Close this issue, so the tickets waiting on it can start.

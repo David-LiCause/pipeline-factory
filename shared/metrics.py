@@ -23,6 +23,8 @@ from shared import run as command_line
 from shared.clients import bigquery
 from shared.settings import ROOT, Run
 
+# Cost per run only covers BigQuery queries. If pipelines start using Cloud Run, add its cost here,
+# and update the notes in .github/pull_request_template.md and standards/docs/testing.md.
 PRICE_PER_TIB = 6.25  # USD, BigQuery's list price. The free 1 TiB a month isn't taken off.
 
 
@@ -130,9 +132,10 @@ def models_with_keys(manifest: dict) -> set[str]:
 
 
 def table(rows: dict[str, str]) -> str:
-    """Markdown for the pull request. AI fills in Before from the pipeline's last one."""
-    lines = ["| | Result | Before |", "| --- | --- | --- |"]
-    return "\n".join([*lines, *(f"| **{label}** | {value} | |" for label, value in rows.items())])
+    """Markdown for the pull request. AI fills in Before and Target."""
+    lines = ["| | Result | Before | Target |", "| --- | --- | --- | --- |"]
+    lines += [f"| **{label}** | {value} | | |" for label, value in rows.items()]
+    return "\n".join(lines)
 
 
 def metrics(name: str) -> dict[str, str]:

@@ -60,8 +60,9 @@ Fix the pipeline, not the test. If a standard is wrong, change it in its own pul
 
 ## Cost and coverage
 
-Run `make metrics name=<pipeline>` after a dev run, on the same machine, and paste the table into the pull request. Fill
-in "Before" from the pipeline's last one.
+Run `make metrics name=<pipeline>` after a dev run, on the same machine, and paste the table into the pull request.
+It's required whenever a pipeline changes. Fill in "Before" from the pipeline's last one, and "Target" from the ticket or the
+README. For anything not run, write "Not run: <why>".
 
 | Number | How it's measured |
 | --- | --- |
@@ -70,7 +71,7 @@ in "Before" from the pipeline's last one.
 | **Models tested** | dbt models and snapshots with at least one data or unit test |
 | **Keys tested** | dbt models and snapshots with a key tested as unique and not null |
 
-There are no targets yet. For `shared/`, `make metrics name=shared` shows Python coverage only.
+No targets are set yet, so "Target" is usually "None". For `shared/`, `make metrics name=shared` shows Python coverage only.
 
 ## Logs
 

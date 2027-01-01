@@ -28,7 +28,7 @@ starts this skill, so the limit on open pull requests doesn't apply.
    [below](#when-a-review-changes-the-first-one), then run the command again.
 3. **Build `next`** with step 5 of `build-next-issue`.
 4. **Decide whether to go on to the next ticket in `then`.** Don't wait for a merge, but stop if:
-   - the first pull request is 🔴: its checks or a dev run failed, or a rule is Blocked
+   - the first pull request is 🔴: such as a failed check or dev run, a Blocked rule or an unmet acceptance criterion
    - it has a Needs decision rule whose answer could change a table that the next skill reads
 5. **Run the command again,** and build what it gives if it's still in the same part. Stop after that part, even if the next
    one could start.
