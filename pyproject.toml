@@ -22,7 +22,8 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["tests"]
+testpaths = ["shared", "pipelines", "tests"]
+norecursedirs = ["dbt_packages", "target", ".*"]
 
 [tool.ruff]
 line-length = 100
