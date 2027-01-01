@@ -1,0 +1,12 @@
+# For every pipeline's dbt project. The old one, transform/, has its own until its pipelines move.
+[sqlfluff]
+dialect = bigquery
+# Needs no database connection, unlike the dbt templater.
+templater = jinja
+max_line_length = 100
+# RF04 rejects common column names such as "title". ST06 would reorder columns by complexity.
+exclude_rules = RF04, ST06
+
+[sqlfluff:templater:jinja]
+apply_dbt_builtins = True
+library_path = shared/transform/sqlfluff_libs
