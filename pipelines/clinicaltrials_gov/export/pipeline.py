@@ -1,7 +1,4 @@
-"""Sepsis trials from the trials mart to Postgres in Supabase, updated by trial ID.
-
-Each run sends only the trials dlt has loaded since the last export.
-"""
+"""Sepsis trials from the trials mart to Supabase, replacing the whole table on each run."""
 
 from __future__ import annotations
 
@@ -19,7 +16,9 @@ NAME = "clinicaltrials_gov"
 COLUMNS = {
     "nct_id": {"data_type": "text"},
     "title": {"data_type": "text"},
+    "mentions_sepsis": {"data_type": "bool"},
     "overall_status": {"data_type": "text"},
+    "is_open": {"data_type": "bool"},
     "why_stopped": {"data_type": "text"},
     "study_type": {"data_type": "text"},
     "enrollment_count": {"data_type": "bigint"},
@@ -32,33 +31,23 @@ COLUMNS = {
     "completion_date": {"data_type": "date"},
     "first_posted_date": {"data_type": "date"},
     "last_updated_at": {"data_type": "timestamp"},
-    "dlt_load_id": {"data_type": "text"},
 }
-START = "0"  # sorts before every load ID
 
 
 def query(run: Run) -> str:
-    columns = ", ".join(COLUMNS)
-    return f"select {columns} from `{run.dataset}.mrt__trials` where dlt_load_id > @last_load_id"
+    return f"select {', '.join(COLUMNS)} from `{run.dataset}.mrt__trials`"
 
 
-@dlt.resource(name="trials", primary_key="nct_id", columns=COLUMNS)
-def changed_trials(run: Run) -> Iterator[list[dict]]:
-    # Saved in Supabase in the same load as the rows, so it only moves once they have arrived.
-    state = dlt.current.resource_state()
-    last = START if run.full else state.get("last_load_id", START)
-    rows = list(marts.read_mart(query(run), last_load_id=last))
-    if rows:
-        state["last_load_id"] = max(row["dlt_load_id"] for row in rows)
-        yield rows
-    elif last == START:
-        # Stop here, before anything is written, so an empty mart can't clear the table.
+@dlt.resource(name="trials", primary_key="nct_id", write_disposition="replace", columns=COLUMNS)
+def trials(run: Run) -> Iterator[list[dict]]:
+    rows = list(marts.read_mart(query(run)))
+    # Raising here stops the run before anything is written, so the last export stays.
+    if not rows:
         raise RuntimeError("mrt__trials is empty, so nothing was exported.")
+    yield rows
 
 
 def run(run: Run) -> None:
     pipeline = runner.postgres_pipeline(run)
-    # A full export also removes trials that are no longer in the mart.
-    how = "replace" if run.full else {"disposition": "merge", "strategy": "upsert"}
-    runner.export(pipeline, changed_trials(run), write_disposition=how)
+    runner.export(pipeline, trials(run))
     supabase.check_database_size(pipeline)
