@@ -10,7 +10,8 @@ labels: ai-task
 
 **Pipeline:** <!-- its folder name -->
 **Skill:** <!-- build-ingest, profile-data, build-transform or build-export -->
-**Needs:** <!-- #<issue>, or "none" -->
+**Needs:** <!-- such as "#12 merged, #13 built, #14 closed", or "none". merged: a pull request. built: a ticket whose
+     open pull request has run in dev. closed: a ticket -->
 
 ## Goal
 

@@ -15,6 +15,21 @@ Each pipeline has its own dbt project, so a broken one can't block the others. T
 - **One project can't `ref()` another's models.** To combine pipelines, a new one reads their `mrt__` tables as sources.
 - **Run it with `make`,** never `dbt` directly, or dev tables won't expire.
 
+## Look at the data first
+
+Check each source table before writing rules or models for it:
+
+- **Grain:** is the key unique, and never empty?
+- **Empty values:** how many in each column you'd use? Blanks, zeros and placeholder dates count too.
+- **Duplicates:** the same thing under two keys?
+- **Odd values:** unknown codes, impossible dates, text in number columns, totals that don't add up.
+- **Joins:** how many rows find no match, and how many find several? Row counts shouldn't change by accident.
+- **Coverage:** do the dates and rows cover what the business questions ask about?
+- **Two records of one fact:** do they agree? CMS marks retired policies in the title and with a date, and they differ.
+- **History:** does the source keep old versions, or replace them?
+
+Read the source's own data dictionary. It often settles a question before it has to be asked.
+
 ## Layers
 
 | Layer | What it does | Built as |

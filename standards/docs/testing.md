@@ -23,11 +23,12 @@ dev unless told otherwise, and only GitHub Actions on `main` can use prd.
 | `make run-pipeline name=<pipeline>` | All three, in order |
 | `make integration-tests name=<pipeline>` | The same, always in dev. `step=ingest` runs one step, and `twice=1` runs it again |
 | `make metrics name=<pipeline>` | Cost and test coverage, for the pull request |
+| `make compare name=<pipeline> since=<time>` | What changed in its dev tables since then. See [below](#before-and-after) |
 
 `full=1` drops saved state and redoes everything.
 
-**Without a partner:** the parts of `unit-tests`, and `metrics`, have no workflow. `pr-checks.yml`, the approval gate and
-the schedules have no command, because they only make sense in GitHub.
+**Without a partner:** the parts of `unit-tests`, `metrics` and `compare` have no workflow. `pr-checks.yml`, the approval
+gate and the schedules have no command, because they only make sense in GitHub.
 
 ## Dev runs
 
@@ -36,6 +37,18 @@ the schedules have no command, because they only make sense in GitHub.
   `integration-tests.yml` can't test a branch.
 - **One branch at a time per pipeline.** They all share its dev dataset.
 - **All queries share about 30 GiB a day.** If a limit refuses a query, stop and say so. Don't retry or split it up.
+
+## Before and after
+
+`make compare` shows what a change did to the data: added and removed columns, row counts, and which columns have
+different values. It reads dev, and never changes it.
+
+- **One pipeline, two moments:** `make compare name=<pipeline> since=2027-01-01T15:00`. Use a time after `main`'s code ran in
+  dev and before the branch's did, up to 7 days ago.
+- **Two tables:** `make compare tables="<old dataset>.<table>=<new dataset>.<table>"`, with a space between pairs. Use it
+  when code moves. It fails if anything differs.
+- **`ignore=<column>,<column>`** leaves out columns that change on every run. dlt's own ones are always left out.
+- **It can't see** views, or the earlier version of a table that was dropped, which an ingest run with `full=1` does.
 
 ## Conformance tests
 

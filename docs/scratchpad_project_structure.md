@@ -20,50 +20,20 @@ It would go in `apps/`, similar to Workflow Factory's: `api/` for the backend an
 
 ## Skills
 
-Ten skills, in `.agents/skills/`. They follow the development process above.
+Eight are built, and [`process.md`](../standards/docs/process.md) lists them. Two are left, for automation:
 
-| Group | Skill | What it does |
-| --- | --- | --- |
-| Interviews (owner starts these) | `define-intent` | Interviews the owner on the intent and what to ingest. Opens a PR with the project folder and the first README sections, and creates the ingest and profile tickets |
-| | `define-business-rules` | Goes through each open question with the notebook open. Finishes the README and creates the transform and export tickets |
-| | `launch-pipeline` | Adds the schedule, walks the owner through the first prd run, then turns the schedule on |
-| Build (AI, one ticket each) | `build-ingest` | Builds the load, runs it in dev and opens a PR |
-| | `profile-data` | Explores the data in a notebook. Opens a PR with draft README sections and open questions |
-| | `build-transform` | Writes tests, then dbt models. Opens a PR with each rule's status |
-| | `build-export` | Builds the export. Opens a PR with each rule's status |
-| Automate | `build-next-issue` | Picks the next ready ticket, or a PR where the owner requested changes, and runs the matching skill |
-| | `build-next-project` | Runs all the ready build skills for one pipeline, in order |
-| Fix | `debug-pipeline` | Finds the cause of a failed run or wrong data, then opens a ticket for the right skill |
+| Skill | What it does |
+| --- | --- |
+| `build-next-issue` | Picks the next ready ticket, or a PR where the owner requested changes, and runs the matching skill |
+| `build-next-project` | Runs all the ready build skills for one pipeline, in order |
 
 **`build-next-project` has two parts,** with the business rules interview between them:
 
-```
-define-intent                          owner
-  └─ build-next-project, part 1        build-ingest → profile-data
-define-business-rules                  owner
-  └─ build-next-project, part 2        build-transform → build-export
-launch-pipeline                        owner
-```
-
+- **Part 1,** once the intent PR is merged: `build-ingest`, then `profile-data`.
+- **Part 2,** once the business rules PR and all ingest PRs are merged: `build-transform`, then `build-export`.
 - **It works out which part to run** from the open tickets, and always stops at the interview.
-- **It waits for the owner's PR to merge before starting a part:** the intent PR for part 1, and the business rules PR
-  for part 2.
 - **Within a part, it doesn't wait for a merge.** The second skill only needs the data the first one left in dev. If
   review changes the first PR, the second may need a rerun.
-
-**One ticket per pipeline at a time,** because every branch writes to the same dev dataset. Different pipelines can run
-in parallel.
-
-**Changing an existing pipeline** uses the same skills, from a different starting point:
-
-| Change | Start with |
-| --- | --- |
-| New source or new purpose | `define-intent` |
-| New or changed business rule | `define-business-rules` |
-| Code doesn't match the README | The build skill for that step |
-
-**Keep skills short:** only the steps and the handoff. How to write the code goes in `standards/docs/`, the README format
-in `standards/templates/`, and the rule status table in the PR template.
 
 ## Python models in dbt (later)
 

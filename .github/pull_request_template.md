@@ -41,6 +41,8 @@ Closes #<issue>
         "*Suggested: <answer>.*"
      🟢 "Nothing needed. Ready to merge." -->
 
+**After merging:** <!-- "nothing", or what the owner has to run or delete, such as a full reload. Merging is deploying -->
+
 <details>
 <summary><b>Details (optional)</b></summary>
 

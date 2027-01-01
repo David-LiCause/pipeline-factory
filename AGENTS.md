@@ -26,6 +26,7 @@ make run-pipeline name=<pipeline>                      # ingest, transform and e
 make run-ingest name=<pipeline> limit=3                # a small load into a local file, with no Google Cloud access
 make integration-tests name=<pipeline> twice=1         # run it in dev twice, to check for duplicates
 make metrics name=<pipeline>                           # cost and test coverage, for the pull request
+make compare name=<pipeline> since=<time>              # what a change did to its dev tables
 uv run python standards/templates/new_pipeline.py <name> --add <readme|ingest|transform|export|schedule>
 ```
 
@@ -33,7 +34,8 @@ Use `uv` for everything Python: `uv run` to run it, and `uv add` or `uv remove` 
 
 ## Before you start
 
-Read the pipeline's README, then the standard for what you're changing:
+Use the skill for the step you're on. [`process.md`](standards/docs/process.md) lists them in order. Otherwise, read the
+pipeline's README, then the standard for what you're changing:
 
 | Changing | Read |
 | --- | --- |
