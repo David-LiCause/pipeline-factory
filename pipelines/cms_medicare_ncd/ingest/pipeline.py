@@ -10,6 +10,7 @@ import hashlib
 import io
 import zipfile
 from collections.abc import Iterator
+from datetime import UTC, date, datetime
 
 import dlt
 from dlt.extract import DltResource
@@ -29,6 +30,16 @@ KEYS = {
     "ncd_pblctn_ref": ["pblctn_cd"],
 }
 
+# The load stops before replacing anything if a table has fewer rows than this.
+MIN_ROWS = {
+    "src__ncd_trkg": 300,
+    "src__ncd_trkg_bnft_xref": 1,
+    "src__ncd_bnft_ctgry_ref": 1,
+    "src__ncd_pblctn_ref": 1,
+}
+
+QUIET_DAYS = 90  # warn if CMS hasn't updated any policy for longer than this
+
 # Some policy texts are longer than Python's default limit for one CSV field.
 csv.field_size_limit(10_000_000)
 
@@ -43,9 +54,11 @@ def read_csvs(download: bytes) -> dict[str, str]:
             for name in inner.namelist()
             if name.endswith(".csv")
         }
-    if csvs.keys() != KEYS.keys():
-        raise ValueError(f"Expected the CSVs {sorted(KEYS)}, found {sorted(csvs)}")
-    return csvs
+    if missing := sorted(KEYS.keys() - csvs.keys()):
+        raise ValueError(f"The download is missing {missing}. It has {sorted(csvs)}")
+    if new := sorted(csvs.keys() - KEYS.keys()):
+        print(f"  Warning: the download has new CSVs, which weren't loaded: {new}")
+    return {name: csvs[name] for name in KEYS}
 
 
 def content_hash(csvs: dict[str, str]) -> str:
@@ -56,13 +69,38 @@ def content_hash(csvs: dict[str, str]) -> str:
     return digest.hexdigest()
 
 
+def last_updated(policies: str) -> datetime:
+    """When CMS last changed a policy: the later of two timestamps, as its dictionary says."""
+    rows = csv.DictReader(io.StringIO(policies, newline=""))
+    return max(
+        datetime.fromisoformat(row[column])
+        for row in rows
+        for column in ("last_updt_tmstmp", "last_clrnc_tmstmp")
+        if row[column]
+    )
+
+
+def today() -> date:
+    return datetime.now(UTC).date()
+
+
+def warn_if_quiet(policies: str) -> None:
+    """Unchanged data is normal, so a download that has stopped updating only gets a warning."""
+    updated = last_updated(policies).date()
+    if (today() - updated).days > QUIET_DAYS:
+        print(f"  Warning: CMS last updated a policy on {updated}, over {QUIET_DAYS} days ago.")
+
+
 def table(name: str, text: str, data_hash: str) -> DltResource:
     reader = csv.DictReader(io.StringIO(text, newline=""))
 
     def rows() -> Iterator[list[dict]]:
         found = list(reader)
-        if not found:
-            raise ValueError(f"{name}.csv has no rows")
+        minimum = MIN_ROWS[f"{runner.PREFIX}{name}"]
+        if len(found) < minimum:
+            raise ValueError(
+                f"{name}.csv has {len(found)} rows, fewer than the minimum of {minimum}"
+            )
         # Saved only if the load succeeds.
         dlt.current.source_state()["content_hash"] = data_hash
         yield found
@@ -98,6 +136,7 @@ def run(run: Run) -> None:
     data_hash = content_hash(csvs)
     if not run.full and saved_hash(pipeline) == data_hash:
         print("  The CSVs haven't changed since the last load. Nothing to do.")
+        warn_if_quiet(csvs["ncd_trkg"])
         return
     raw_files.save_raw(run, f"ncd_{data_hash[:8]}.zip", content)
     runner.load(pipeline, coverage_determinations(csvs), run)
