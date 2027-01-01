@@ -315,7 +315,29 @@ its checks pass, and the next step starts only if the one before it passed.
 - **Run a pipeline twice** when it's new or its loading logic changes, to check that there are no duplicates.
 - A conformance test checks that every pipeline has its tests.
 
-To decide: the default dlt schema contract, and whether a dev run is required before merging.
+## Defaults
+
+These apply to every pipeline. A README only mentions one when the pipeline does something different. They're the
+target: the code is changed to match as each pipeline moves to the new structure.
+
+| Topic | Default |
+| --- | --- |
+| **Loading** | Reload everything each run. Load only changes when a full reload is too slow or costly |
+| **Empty or short loads** | Fail before replacing anything if a table is empty or below a set minimum |
+| **History** | Keep only the latest data. Each README says so, or asks for a snapshot |
+| **Duplicates** | Every model has a key tested as unique and not null, and a duplicate fails the run. Removing duplicates is a business rule, never silent |
+| **Missing values** | Blanks become null in `stg`. Keep the row, don't fill in a value, and keep rows that don't match in a join. Labels such as "Unknown" are a business rule |
+| **Schema changes** | New tables and columns are accepted. A changed column type fails the load |
+| **Raw files** | Save the original for downloaded files. Don't for APIs |
+| **File retention** | 180 days for everything in the bucket. Changing it needs Terraform |
+| **Snapshot prefix** | `snp__`, such as `snp__trials` |
+| **Dev run before merging** | Required when a change touches a pipeline's ingest, transform or export, or `shared/`. Run twice if the loading logic changed |
+| **Materialization** | `stg` and `int` are views, `mrt` are tables. Incremental only when rebuilding is too slow or costly |
+
+- **Ask about history for every pipeline before its first prd run,** because history that wasn't kept can't be rebuilt.
+- **dlt setting for schema changes:** `{"tables": "evolve", "columns": "evolve", "data_type": "freeze"}`. With dlt's own
+  default, text arriving in a number column goes to a new `<column>__v_text` column, and the original is left empty
+  with no error.
 
 ## Anti-pattern: changing Terraform for each pipeline
 
@@ -372,9 +394,6 @@ Cloud Storage folders and BigQuery datasets.
   files hold the latest changes and the table holds everything.
 - dlt adds its own subfolder and `_dlt` files under `src/`.
 
-To decide: whether every pipeline saves raw files (only CMS does now), and whether to keep files longer than
-180 days.
-
 ## BigQuery structure
 
 `__` separates levels, and `_` separates words within a name.
@@ -386,6 +405,7 @@ To decide: whether every pipeline saves raw files (only CMS does now), and wheth
     stg__<model>              dbt staging
     int__<model>              dbt intermediate, only if needed
     mrt__<model>              dbt marts
+    snp__<model>              dbt snapshots, only if the pipeline keeps history
 ```
 
 - **Model groups** are optional, for pipelines with many models: `<layer>__<group>__<model>`, such as
@@ -395,8 +415,6 @@ To decide: whether every pipeline saves raw files (only CMS does now), and wheth
 - **Nested data:** dlt also uses `__` for lists inside a table, such as `src__models__tags`.
 - **dlt setting:** dlt changes `hugging_face__dev` to `hugging_face_dev` by default. Turn off
   `enable_dataset_name_normalization` to keep the name (not tested yet).
-
-To decide: the prefix for dbt snapshots (`snp__` suggested).
 
 ## dbt project structure
 
