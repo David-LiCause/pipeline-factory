@@ -26,11 +26,11 @@ API = "https://huggingface.co/api"
 PAGE_SIZE = 1000
 RESERVE = 10  # requests left unused in each rate-limit window, as the three tables load at once
 
-# About half of normal. The load stops before replacing anything if a table has fewer rows.
+# About three quarters of normal. The load stops before replacing anything if a table has fewer rows.
 MIN_ROWS = {
-    "src__models": 150_000,
-    "src__datasets": 120_000,
-    "src__spaces": 8_000,
+    "src__models": 260_000,
+    "src__datasets": 210_000,
+    "src__spaces": 13_000,
 }
 
 # A repo is active if it reaches either floor.
