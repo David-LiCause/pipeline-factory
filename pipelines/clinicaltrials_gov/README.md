@@ -21,10 +21,6 @@ as (C1), follows the suggested answer under Open questions.
 - Which trials were stopped or withdrawn, and why?
 - How does a trial's status change over time?
 
-**Limits of the source:**
-- Sponsors enter the data, and some stop updating it. 21% of trials have an unknown status
-- Only the latest values can be fetched, so history starts at the first prd run
-
 ## Data ingest
 
 Reads every page of the API's "sepsis" search, and loads one table plus one for each list inside a trial.
@@ -33,6 +29,10 @@ Reads every page of the API's "sepsis" search, and loads one table plus one for 
 - Reload everything each run, so trials that leave the source are removed (C2)
 - Load every trial the search finds, also when it's about a related condition (C1)
 - Keep reported results as JSON in one column
+
+**Limits of the source:**
+- Sponsors enter the data, and some stop updating it. 21% of trials have an unknown status
+- Only the latest values can be fetched, so history starts at the first prd run
 
 ### src__studies
 - **Grain:** one row per trial

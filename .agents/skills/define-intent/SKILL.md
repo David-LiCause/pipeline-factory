@@ -27,7 +27,7 @@ describing the source, not what the owner needs.
 
 ## 2. Look at the real source
 
-Read its docs and data dictionary, and get a small sample. Note the size, limits, update schedule, license and login.
+Read its docs and data dictionary, and get a small sample. Note the size, rate limits, update schedule, license and login.
 **Stop and say so** if it can't answer one of the business questions, or if its terms don't allow this use.
 
 ## 3. Interview: what to load
@@ -48,8 +48,8 @@ Only ask what would change the output. For example:
 uv run python standards/templates/new_pipeline.py <name> --add readme
 ```
 
-Fill it in and run `make conformance-tests`. Show the owner the whole README and wait for a clear yes. Silence, or an
-answer to something else, isn't one.
+Fill it in and run `make conformance-tests`. Leave out limits of the source: `profile-data` adds them after exploring the
+data. Show the owner the whole README and wait for a clear yes. Silence, or an answer to something else, isn't one.
 
 ## 5. Hand over
 

@@ -62,15 +62,15 @@ status: built
 **Business questions:**
 - Which treatments does Medicare cover?
 
-**Limits of the source:**
-- It only has each policy's latest version
-
 ## Data ingest
 
 Downloads the policy file and loads its table.
 
 **Business rules** (apply to every table):
 - Reload everything each run
+
+**Limits of the source:**
+- It only has each policy's latest version
 
 ### src__policies
 - **Grain:** one row per policy version
@@ -112,7 +112,8 @@ The conformance tests read this file, so keep the headings, labels and order exa
 - **Status:** `building` while the README is ahead of the code, and `built` once they match. The last build pull request
   sets `built`. One that changes a business rule sets it back to `building`.
 - **Schedule:** the time in UTC. Say so if it isn't turned on yet.
-- **Limits of the source** is the one optional part: what readers need to know that isn't a rule.
+- **Limits of the source** is the one optional part: what readers need to know that isn't a rule. `profile-data` adds it
+  after exploring the data, because nobody knows the limits before that. It's always a list.
 - **Business rules** for a whole step are always a list. For one entry, write "none beyond the above" if there are none.
 - **No export:** write "None." under Data export, and nothing else.
 

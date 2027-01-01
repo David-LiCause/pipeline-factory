@@ -21,11 +21,6 @@ as (H1), follows the suggested answer under Open questions.
 - Which kinds of task have the most models and datasets, and the most downloads?
 - Which kinds of task are growing or shrinking?
 
-**Limits of the source:**
-- Download counts are for the last 30 days or all time. Older counts can't be fetched again, so history starts at the
-  first prd run
-- Spaces have no task and no download counts
-
 ## Data ingest
 
 Reads the API's lists of popular repos, and loads one table for each type.
@@ -34,6 +29,11 @@ Reads the API's lists of popular repos, and loads one table for each type.
 - Reload everything each run
 - Only load active repos: at least 100 downloads in the last 30 days, or at least 5 likes (H2)
 - Stop, and keep the old data, if a list ends before it gets down to those limits
+
+**Limits of the source:**
+- Download counts are for the last 30 days or all time. Older counts can't be fetched again, so history starts at the
+  first prd run
+- Spaces have no task and no download counts
 
 ### src__models
 - **Grain:** one row per active model
