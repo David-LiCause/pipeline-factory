@@ -10,8 +10,8 @@ Run every command from the repo root.
 
 ## 1. Pick the notebook
 
-- Folders are project areas, named after pipelines: `cms_medicare_ncd`, `clinicaltrials_gov`, `hugging_face`.
-  Pick the one that matches the request, and ask only if it's unclear.
+- Folders are project areas, named after pipelines: any folder in `pipelines/`. Pick the one that matches the
+  request, and ask only if it's unclear.
 - Reopen an existing notebook if the user is continuing earlier work. Otherwise copy the template, with a
   short snake_case topic as the name. `-n` stops it from overwriting an existing file:
 
@@ -25,10 +25,7 @@ account, reads the area's dev dataset, and gives you `run_query(sql)`, which ret
 That dataset holds the source tables (`src__`) and the dbt models (`stg__`, `mrt__`). Prefer the `mrt__` tables,
 which are cleaned and tested, when one covers the question.
 
-`clinicaltrials_gov` and `hugging_face` haven't moved to this layout yet, so the template won't find their data.
-Name the old datasets in the query instead, such as `hugging_face_dev.models` or `hugging_face_dbt_dev.repos`.
-
-For a new area, create the folder with the pipeline's exact name.
+If `notebooks/<area>/` doesn't exist yet, create it with the pipeline's exact name.
 
 ## 2. Start marimo
 
@@ -46,6 +43,19 @@ It opens in the browser, which has to stay open for pairing to work. Don't add `
 Follow `marimo-pair:marimo-pair` from here, and make every notebook change through it. To answer a specific
 data question end to end, use the `marimo-data-analysis` skill if it's available, with this notebook's
 `run_query` as the connection.
+
+## Without a browser
+
+Pairing needs an open browser. When nobody is there, such as in an unattended run, write the notebook file directly, then:
+
+```sh
+uv run marimo check notebooks/<area>/<topic>.py     # the notebook's structure
+uv run python notebooks/<area>/<topic>.py           # runs it, and fails if a cell does
+mkdir -p .local && uv run marimo export ipynb --include-outputs notebooks/<area>/<topic>.py \
+  -o .local/<area>_<topic>.ipynb -f                 # runs it again, to read each cell's result
+```
+
+Run the second one every time: `check` and `export` don't reliably fail when a cell does. `.local/` isn't in git.
 
 ## Rules
 
