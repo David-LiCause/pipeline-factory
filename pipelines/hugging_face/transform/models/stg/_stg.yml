@@ -14,6 +14,8 @@ models:
         data_tests: [unique, not_null]
       - name: task
         description: The first task category in the dataset's tags. Empty if it has none.
+      - name: tags
+        description: All of the dataset's tags, as JSON text.
 
   - name: stg__spaces
     description: One row per active Space.

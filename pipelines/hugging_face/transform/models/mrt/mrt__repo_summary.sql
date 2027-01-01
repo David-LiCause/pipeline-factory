@@ -1,6 +1,6 @@
-with repos as (
+with repo_tasks as (
 
-    select * from {{ ref('mrt__repos') }}
+    select * from {{ ref('int__repo_tasks') }}
 
 ),
 
@@ -11,10 +11,10 @@ final as (
         repo_type,
         task,
         count(*) as repo_count,
-        sum(downloads) as downloads,
+        sum(downloads_30d) as downloads_30d,
         sum(likes) as likes
 
-    from repos
+    from repo_tasks
     group by repo_type, task
 
 )

@@ -10,5 +10,7 @@ models:
   hugging_face:
     stg:
       +materialized: view
+    int:
+      +materialized: view
     mrt:
       +materialized: table
