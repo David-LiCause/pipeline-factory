@@ -23,7 +23,7 @@ dev = [
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
-testpaths = ["shared", "pipelines"]
+testpaths = ["shared", "pipelines", ".agents/skills"]
 norecursedirs = ["dbt_packages", "target", ".*"]
 
 [tool.coverage.run]

@@ -33,8 +33,9 @@ Use `uv` for everything Python: `uv run` to run it, and `uv add` or `uv remove` 
 
 ## Before you start
 
-Use the skill for the step you're on. [`process.md`](standards/docs/process.md) lists them in order. Otherwise, read the
-pipeline's README, then the standard for what you're changing:
+Use the skill for the step you're on. [`process.md`](standards/docs/process.md) lists them in order. To build whatever is ready,
+use `build-next-issue` for one ticket, or `build-next-project` for one pipeline. Otherwise, read the pipeline's README, then
+the standard for what you're changing:
 
 | Changing | Read |
 | --- | --- |
