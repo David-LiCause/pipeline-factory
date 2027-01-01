@@ -21,12 +21,6 @@ PIPELINES_ROOT = Path(os.environ.get("PIPELINES_ROOT", ROOT / "pipelines")).reso
 # Code is imported as pipelines.<name>, from whichever folder is being checked.
 sys.path.insert(0, str(PIPELINES_ROOT.parent))
 
-# Pipelines that haven't moved to this structure yet, and the code only they use. Take a name out
-# when its old code goes. test_repo.py fails if one stays here for too long.
-NOT_MOVED: set[str] = set()
-OLD_FILES = {"common.py", "exports.py"}
-OLD_WORKFLOWS = {"load.yml", *(f"{name}.yml" for name in NOT_MOVED)}
-
 # What tools leave behind. None of it is in git.
 GENERATED = {"__pycache__", "target", "logs", "dbt_packages", ".user.yml", ".DS_Store"}
 
@@ -45,7 +39,7 @@ def pipelines(having: str = "") -> list[str]:
     return [
         folder.name
         for folder in folders
-        if folder.name not in NOT_MOVED | GENERATED and any(files_in(folder / having))
+        if folder.name not in GENERATED and any(files_in(folder / having))
     ]
 
 
