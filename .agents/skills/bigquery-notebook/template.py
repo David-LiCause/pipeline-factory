@@ -17,10 +17,11 @@ def _():
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
 
-    from pipelines.common import Run, google_credentials, setting
+    from shared.clients.google import google_credentials
+    from shared.settings import REGION, Run, setting
 
     load_dotenv(ROOT / ".env")
-    return Run, bigquery, google_credentials, mo, setting
+    return REGION, Run, bigquery, google_credentials, mo, setting
 
 
 @app.cell
@@ -32,13 +33,13 @@ def _(Run, mo):
 
 
 @app.cell
-def _(DATASET, bigquery, google_credentials, setting):
+def _(DATASET, REGION, bigquery, google_credentials, setting):
     # Logs in as the agent service account. Table names without a dataset resolve to DATASET.
     _project = setting("GCP_PROJECT_ID")
     client = bigquery.Client(
         project=_project,
         credentials=google_credentials(),
-        location="us-central1",
+        location=REGION,
         default_query_job_config=bigquery.QueryJobConfig(
             default_dataset=f"{_project}.{DATASET}",
             maximum_bytes_billed=5 * 1024**3,  # 5 GiB per query

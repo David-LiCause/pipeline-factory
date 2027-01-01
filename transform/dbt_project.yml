@@ -6,14 +6,12 @@ require-dbt-version: ">=1.12.0"
 flags:
   send_anonymous_usage_stats: false
 
-# Each pipeline has a dataset for its models (+schema) and a tag to select them by (+tags).
+# Only the pipelines that haven't moved to pipelines/<name>/transform/ yet.
+# Each one has a dataset for its models (+schema) and a tag to select them by (+tags).
 models:
   transform:
     staging:
       +materialized: view
-      cms_medicare_ncd:
-        +schema: cms_medicare_ncd_dbt
-        +tags: cms_medicare_ncd
       clinicaltrials_gov:
         +schema: clinicaltrials_gov_dbt
         +tags: clinicaltrials_gov
@@ -22,9 +20,6 @@ models:
         +tags: hugging_face
     marts:
       +materialized: table
-      cms_medicare_ncd:
-        +schema: cms_medicare_ncd_dbt
-        +tags: cms_medicare_ncd
       clinicaltrials_gov:
         +schema: clinicaltrials_gov_dbt
         +tags: clinicaltrials_gov
