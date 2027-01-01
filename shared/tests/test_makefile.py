@@ -26,6 +26,8 @@ def make(tmp_path):
     [
         ("run-ingest name=a", ["ingest a --env dev"]),
         ("metrics name=a", ["a"]),
+        ("compare name=a since=2027-01-01 ignore=x,y", ["a --since 2027-01-01 --ignore x,y"]),
+        ("compare tables=a.b=c.d", ["--tables a.b=c.d"]),
         ("run-ingest name=a limit=3", ["ingest a --env dev --limit 3"]),
         ("run-transform name=a env=prd", ["transform a --env prd"]),
         ("run-export name=a full=1", ["export a --env dev --full"]),

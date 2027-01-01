@@ -7,9 +7,13 @@
 #   full=1    drop saved state and redo everything
 #   limit=3   run-ingest only: load 3 pages into a local DuckDB file
 # integration-tests also takes step=ingest, transform or export, and twice=1 to run it again.
+#
+#   make compare name=cms_medicare_ncd since=2027-01-01T15:00   its dev tables now, against then
+#   make compare tables="old.a=new.b old.c=new.d"              one table against another
+#   ignore=a,b leaves out more columns
 
-.PHONY: unit-tests lint pytest dbt-checks conformance-tests metrics run-ingest run-transform run-export \
-	run-pipeline integration-tests
+.PHONY: unit-tests lint pytest dbt-checks conformance-tests metrics compare run-ingest \
+	run-transform run-export run-pipeline integration-tests
 
 # Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
 # shared.run checks them all, including whether prd is allowed.
@@ -47,6 +51,10 @@ conformance-tests: ## Whether every pipeline has the shape that standards/ asks 
 
 metrics: ## What a pipeline's last dev run cost, and how much of it is tested. name=shared works too
 	@uv run python -m shared.metrics "$${name:?Add name=<pipeline>}"
+
+compare: ## What a change did to a pipeline's dev tables: columns, row counts and values
+	@uv run python -m shared.compare $${name:+"$$name"} $${since:+--since "$$since"} \
+		$${tables:+--tables "$$tables"} $${ignore:+--ignore "$$ignore"}
 
 # Runs
 
