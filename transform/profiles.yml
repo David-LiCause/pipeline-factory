@@ -4,7 +4,10 @@ pipeline_factory:
   outputs:
     dev: &bigquery
       type: bigquery
-      method: oauth
+      # In a Claude Code cloud session, a proxy swaps this placeholder token for the real login.
+      # The oauth method, used everywhere else, ignores it.
+      method: "{{ 'oauth-secrets' if env_var('CLAUDE_CODE_REMOTE', '') == 'true' and env_var('GITHUB_ACTIONS', '') != 'true' else 'oauth' }}"
+      token: added-by-the-proxy
       project: "{{ env_var('GCP_PROJECT_ID') }}"
       # Every model sets its own dataset in dbt_project.yml. One that doesn't would land in this
       # dataset, which doesn't exist, so the run fails.
@@ -15,6 +18,6 @@ pipeline_factory:
       maximum_bytes_billed: 5368709120 # 5 GiB per query
       # GitHub Actions is already logged in as the service account. Locally, your own login is
       # exchanged for short-lived access as it.
-      impersonate_service_account: "{{ env_var('GCP_SERVICE_ACCOUNT', '') if env_var('GITHUB_ACTIONS', '') == 'true' else env_var('GCP_SERVICE_ACCOUNT') }}"
+      impersonate_service_account: "{{ env_var('GCP_SERVICE_ACCOUNT', '') if env_var('GITHUB_ACTIONS', '') == 'true' else '' if env_var('CLAUDE_CODE_REMOTE', '') == 'true' else env_var('GCP_SERVICE_ACCOUNT') }}"
     prod:
       <<: *bigquery
