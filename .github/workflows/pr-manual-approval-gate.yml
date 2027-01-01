@@ -1,0 +1,69 @@
+# Pull requests that change a protected path wait for the owner's approval.
+#
+# "Manual approval" uses the `standards-review` environment, whose required reviewer must approve
+# before the job runs. Without that reviewer, the environment would approve everything. When no
+# protected path changed, the job is skipped, which counts as passing.
+#
+# pull_request_target runs this file from main, not from the pull request, so a pull request can't
+# edit its own gate. It also means Google Cloud would accept this workflow's login, so never give it
+# `id-token: write`, and never let it check out or run the pull request's code. It only lists the
+# names of changed files. A conformance test checks this.
+name: PR manual approval gate
+
+on:
+  pull_request_target:
+    branches: [main]
+    # `edited` covers a stacked pull request being pointed at main when the one below it merges. It
+    # also fires on title and description edits. Don't skip those: a skipped job counts as passing,
+    # so an edit could clear the gate. They rerun it, and need approval again.
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  pull-requests: read
+
+concurrency:
+  group: pr-manual-approval-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# The ruleset on main requires these two job names. Renaming one means updating it too.
+jobs:
+  detect:
+    name: Protected paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      protected: ${{ steps.files.outputs.protected }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          # standards/docs/process.md explains what's protected, and why. Change both together.
+          PROTECTED: ^((standards|infrastructure|shared|\.github|\.agents|\.claude|\.dlt)/|pipelines/[^/]+/README\.md$|(README|AGENTS)\.md$|(Makefile|pyproject\.toml|\.python-version|\.gitignore|\.sqlfluff|\.sqlfluffignore|conftest\.py)$)
+        run: |
+          set -euo pipefail
+          # previous_filename: moving a file out of a protected folder counts too.
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" \
+            --jq '.[] | .filename, (.previous_filename // empty)')
+          matches=$(grep -E "$PROTECTED" <<< "$files" || true)
+          # GitHub lists at most 3000 files; past that, ask for approval.
+          if [ -n "$matches" ] || [ "$CHANGED_FILES" -ge 3000 ]; then
+            echo "protected=true" >> "$GITHUB_OUTPUT"
+            printf 'Needs approval. Protected files changed:\n%s\n' "$matches"
+          else
+            echo "protected=false" >> "$GITHUB_OUTPUT"
+            echo "No protected files changed."
+          fi
+
+  approve:
+    name: Manual approval
+    needs: detect
+    if: needs.detect.outputs.protected == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: standards-review
+    permissions: {}
+    steps:
+      - run: echo "Protected changes approved."

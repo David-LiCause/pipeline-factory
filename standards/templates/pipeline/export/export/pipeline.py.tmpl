@@ -1,0 +1,36 @@
+"""TODO: which mart goes where, and what each run does to the last export."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import dlt
+
+from shared.export import marts, runner
+from shared.settings import Run
+
+NAME = "[[name]]"
+
+# Set here so the export always has the same columns, in the same order.
+COLUMNS = {
+    "TODO_key": {"data_type": "bigint"},
+}
+
+
+def query(run: Run) -> str:
+    return f"select {', '.join(COLUMNS)} from `{run.dataset}.mrt__TODO_mart`"
+
+
+@dlt.resource(
+    name="TODO_export", write_disposition="replace", file_format="csv", columns=COLUMNS
+)
+def TODO_export(run: Run) -> Iterator[list[dict]]:
+    rows = list(marts.read_mart(query(run)))
+    # Raising here stops the run before anything is written, so the last export stays.
+    if not rows:
+        raise RuntimeError("mrt__TODO_mart is empty, so nothing was exported.")
+    yield rows
+
+
+def run(run: Run) -> None:
+    runner.export(runner.csv_pipeline(run), TODO_export(run))

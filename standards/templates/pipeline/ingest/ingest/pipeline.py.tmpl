@@ -1,0 +1,39 @@
+"""TODO: the source, and the path its data takes to BigQuery."""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+
+import dlt
+from dlt.extract import DltResource
+from dlt.sources.helpers import requests
+
+from shared.ingest import runner
+from shared.settings import Run
+
+NAME = "[[name]]"
+URL = "TODO_url"
+
+# The load stops before replacing anything if a table has fewer rows than this.
+MIN_ROWS = {
+    "src__TODO_table": 1,
+}
+
+
+def download() -> list[dict]:
+    return requests.get(URL).json()
+
+
+@dlt.resource(name="TODO_table", primary_key="TODO_key", write_disposition="replace")
+def TODO_table() -> Iterator[list[dict]]:
+    yield download()
+
+
+@dlt.source(name=NAME)
+def source() -> DltResource:
+    return TODO_table
+
+
+def run(run: Run) -> None:
+    pipeline = runner.build_pipeline(run, via_gcs=True)
+    runner.load(pipeline, source(), run, min_rows=MIN_ROWS)
