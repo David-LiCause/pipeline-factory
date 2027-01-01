@@ -12,7 +12,7 @@ standard or a test to make a pull request pass.
 | [`docs/transform.md`](docs/transform.md) | write dbt models |
 | [`docs/export.md`](docs/export.md) | send a finished table somewhere else |
 | [`docs/testing.md`](docs/testing.md) | test a change, run it in dev, or measure it |
-| [`docs/process.md`](docs/process.md) | start a pipeline, open a pull request or ticket, or change a protected file |
+| [`docs/process.md`](docs/process.md) | start or change a pipeline, open a pull request or ticket, work unattended, or change a protected file |
 
 **`templates/`** has the starting files for a new pipeline. Add only the part you're working on:
 

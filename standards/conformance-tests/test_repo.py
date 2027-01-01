@@ -15,7 +15,7 @@ WORKFLOWS = {
 }
 GATE = "pr-manual-approval-gate.yml"
 # standards/docs/testing.md says why these have no partner.
-ONLY_COMMANDS = {"lint", "pytest", "dbt-checks", "conformance-tests", "metrics"}
+ONLY_COMMANDS = {"lint", "pytest", "dbt-checks", "conformance-tests", "metrics", "compare"}
 ONLY_WORKFLOWS = {"pr-checks", "pr-manual-approval-gate"}
 
 
@@ -111,6 +111,38 @@ def test_instructions_are_in_agents_md():
     files = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True).stdout
     names = {path.rsplit("/", 1)[-1] for path in files.splitlines()}
     assert not names & {"CLAUDE.md", "CLAUDE.local.md"}, "Use AGENTS.md instead"
+
+
+@pytest.mark.parametrize(
+    "skill", sorted((ROOT / ".agents/skills").glob("*/")), ids=lambda p: p.name
+)
+def test_each_skill_is_linked_and_named_after_its_folder(skill):
+    header = yaml.safe_load((skill / "SKILL.md").read_text().split("---")[1])
+    assert header["name"] == skill.name
+    assert header["description"]
+    link = ROOT / ".claude/skills" / skill.name
+    assert link.is_symlink(), f"Link it: ln -s ../../.agents/skills/{skill.name} .claude/skills/"
+    assert link.resolve() == skill.resolve()
+
+
+def test_every_link_to_a_skill_works():
+    links = (ROOT / ".claude/skills").iterdir()
+    assert {link.name for link in links} == {p.name for p in (ROOT / ".agents/skills").glob("*/")}
+
+
+@pytest.mark.parametrize(
+    "file",
+    [*(ROOT / ".agents/skills").glob("*/SKILL.md"), *(ROOT / "standards").glob("docs/*.md")],
+    ids=lambda path: str(path.relative_to(ROOT)),
+)
+def test_links_between_skills_and_standards_work(file):
+    for path, anchor in re.findall(r"\]\((?!http)([^)#]*)(?:#([^)]+))?\)", file.read_text()):
+        target = (file.parent / path).resolve() if path else file
+        assert target.exists(), path
+        if anchor:
+            titles = re.findall(r"^#+ (.+)$", target.read_text(), re.MULTILINE)
+            slugs = {re.sub(r"[^\w\- ]", "", title.lower()).replace(" ", "-") for title in titles}
+            assert anchor in slugs, f"{path}#{anchor}"
 
 
 def test_everything_in_pipelines_is_a_pipeline():
