@@ -14,8 +14,8 @@ infrastructure/         Terraform. Only the owner changes it
 .agents/skills/         skills, each linked from .claude/skills/
 ```
 
-`cms_medicare_ncd` is the example to follow, and `hugging_face` for exports. `clinicaltrials_gov` hasn't moved to this
-structure yet, so it still uses `pipelines/common.py`, `pipelines/exports.py`, `transform/` and `tests/`. Don't copy from those.
+`cms_medicare_ncd` is the example to follow, and for exports `hugging_face` (a file) or `clinicaltrials_gov` (Supabase).
+Nothing uses `pipelines/common.py`, `pipelines/exports.py`, `transform/` or `tests/` anymore. Don't copy from those.
 
 ## Commands
 

@@ -6,17 +6,4 @@ require-dbt-version: ">=1.12.0"
 flags:
   send_anonymous_usage_stats: false
 
-# Only the pipelines that haven't moved to pipelines/<name>/transform/ yet.
-# Each one has a dataset for its models (+schema) and a tag to select them by (+tags).
-models:
-  transform:
-    staging:
-      +materialized: view
-      clinicaltrials_gov:
-        +schema: clinicaltrials_gov_dbt
-        +tags: clinicaltrials_gov
-    marts:
-      +materialized: table
-      clinicaltrials_gov:
-        +schema: clinicaltrials_gov_dbt
-        +tags: clinicaltrials_gov
+# Empty: every pipeline has its own project now, in pipelines/<name>/transform/.
