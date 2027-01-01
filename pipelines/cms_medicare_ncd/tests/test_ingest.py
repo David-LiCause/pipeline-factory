@@ -80,7 +80,7 @@ def test_full_reloads_without_duplicates(cms_run):
 def test_a_missing_or_empty_csv_fails(cms_run):
     with pytest.raises(ValueError, match=r"missing \['ncd_trkg'\]"):
         cms_run({k: v for k, v in CSVS.items() if k != "ncd_trkg"})
-    with pytest.raises(Exception, match="ncd_trkg_bnft_xref.csv has 0 rows"):
+    with pytest.raises(Exception, match="src__ncd_trkg_bnft_xref has 0 rows"):
         cms_run(CSVS | {"ncd_trkg_bnft_xref": "NCD_id,NCD_vrsn_num,bnft_ctgry_cd\n"})
 
 
@@ -96,7 +96,9 @@ def test_too_few_policies_keep_the_old_ones(cms_run, monkeypatch):
     monkeypatch.setattr(cms, "MIN_ROWS", cms.MIN_ROWS | {"src__ncd_trkg": 2})
     one_policy = CSVS | {"ncd_trkg": CSVS["ncd_trkg"].partition("\n2,1,")[0]}
     for full in (False, True):
-        with pytest.raises(Exception, match="ncd_trkg.csv has 1 rows, fewer than the minimum of 2"):
+        with pytest.raises(
+            Exception, match="src__ncd_trkg has 1 rows, fewer than the minimum of 2"
+        ):
             cms_run(one_policy, full=full)
         assert query("select count(*) from src__ncd_trkg") == [(2,)]
 

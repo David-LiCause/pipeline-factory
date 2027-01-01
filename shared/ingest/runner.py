@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import dlt
 from dlt.common.pipeline import LoadInfo
 from dlt.extract import DltResource
 from dlt.extract.source import DltSource
 
+from shared import checks
 from shared.clients import bigquery, google
 from shared.settings import LOCAL_DIR, Run, setting
 
@@ -69,19 +72,29 @@ def add_prefix(resource: DltResource) -> None:
         resource.apply_hints(table_name=f"{PREFIX}{name}")
 
 
-def load(pipeline: dlt.Pipeline, source: DltSource, run: Run) -> LoadInfo:
-    """Run the load and print how many rows went into each table."""
+def load(
+    pipeline: dlt.Pipeline, source: DltSource, run: Run, *, min_rows: Mapping[str, int]
+) -> LoadInfo:
+    """Run the load and print how many rows went into each table.
+
+    `min_rows` has the fewest rows each src__ table may get. It's checked before anything reaches
+    the destination, so a short load keeps the old tables, even with --full.
+    """
     for resource in source.resources.values():
         add_prefix(resource)
     if run.limit:
         source.add_limit(run.limit)
-    info = pipeline.run(
+    # The three parts of pipeline.run(), with the row check before the last one.
+    pipeline.extract(
         source,
         refresh="drop_sources" if run.full else None,
         schema_contract=SCHEMA_CONTRACT,
     )
+    counts = pipeline.normalize().row_counts
+    if not run.limit:
+        checks.check_min_rows(counts, min_rows)
+    info = pipeline.load()
     info.raise_on_failed_jobs()
-    counts = pipeline.last_trace.last_normalize_info.row_counts if info.loads_ids else {}
     for table, rows in sorted(counts.items()):
         if not table.startswith("_dlt"):
             print(f"  {table}: {rows:,} rows", flush=True)

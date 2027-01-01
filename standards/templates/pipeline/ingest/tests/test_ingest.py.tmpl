@@ -1,0 +1,35 @@
+import pytest
+
+from pipelines.[[name]].ingest import pipeline
+from shared.settings import Run
+
+ROWS = [{"TODO_key": 1}, {"TODO_key": 2}]
+
+
+@pytest.fixture
+def ingest(local, monkeypatch):
+    """Load made-up rows into a local file, and get a function that queries it."""
+
+    def go(rows, **options):
+        monkeypatch.setattr(pipeline, "download", lambda: rows)
+        pipeline.run(Run(pipeline.NAME, **options))
+        return local
+
+    return go
+
+
+@pytest.mark.parametrize("full", [False, True])
+def test_a_second_run_adds_no_duplicates(ingest, full):
+    ingest(ROWS)
+    query = ingest(ROWS, full=full)
+    assert query("select count(*) from src__TODO_table") == [(2,)]
+
+
+def test_an_empty_source_keeps_the_old_rows(ingest):
+    query = ingest(ROWS)
+    with pytest.raises(ValueError, match="src__TODO_table has 0 rows"):
+        ingest([])
+    assert query("select count(*) from src__TODO_table") == [(2,)]
+
+
+# TODO: paging, bad data, and one test for each ingest rule in the README

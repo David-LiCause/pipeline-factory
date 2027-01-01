@@ -92,3 +92,31 @@ def test_prd_runs_on_main(steps, monkeypatch):
     monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
     command_line.main(["ingest", "both", "--env", "prd"])
     assert steps == [("ingest", Run("both", env="prd"))]
+
+
+def test_dev_runs_are_recorded_until_the_step_fails(steps, monkeypatch):
+    command_line.main(["pipeline", "both", "--full"])
+    command_line.main(["ingest", "both"])
+    record = command_line.last_runs("both")
+    assert {step: run["full"] for step, run in record.items()} == {
+        "ingest": False,
+        "transform": True,
+        "export": True,
+    }
+    assert record["ingest"]["started"] <= record["ingest"]["finished"]
+
+    def fail(run):
+        raise RuntimeError("dbt failed")
+
+    monkeypatch.setattr(dbt, "run", fail)
+    with pytest.raises(RuntimeError):
+        command_line.main(["transform", "both"])
+    assert command_line.last_runs("both").keys() == {"ingest", "export"}
+
+
+def test_limited_and_prd_runs_are_not_recorded(steps, monkeypatch):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    monkeypatch.setenv("GITHUB_REF", "refs/heads/main")
+    command_line.main(["ingest", "both", "--env", "prd"])
+    command_line.main(["ingest", "both", "--limit", "1"])
+    assert command_line.last_runs("both") == {}

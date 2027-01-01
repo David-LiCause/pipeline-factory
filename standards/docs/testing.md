@@ -1,0 +1,67 @@
+# Testing
+
+| | What it runs | When |
+| --- | --- | --- |
+| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request |
+| **Dev runs** | `make integration-tests name=<pipeline>`: the real pipeline, in dev | Before merging a change to a pipeline's ingest, transform or export, or to `shared/` |
+| **Data checks** | Row counts, type changes, dbt's tests, source freshness | Part of each step, so every run, in dev and prd |
+
+A step passes only if its data checks pass, and the next one starts only if it passed. There are no evals. Add them only if
+a pipeline uses an LLM.
+
+## Commands
+
+Each command has the same name as its GitHub Actions workflow, which calls it, so the two can't drift apart. They all use
+dev unless told otherwise, and only GitHub Actions on `main` can use prd.
+
+| Command | What it does |
+| --- | --- |
+| `make unit-tests` | `lint`, `pytest`, `dbt-checks` and `conformance-tests`. Each also works alone |
+| `make run-ingest name=<pipeline>` | Loads the source tables. `limit=3` loads 3 pages into a local file instead |
+| `make run-transform name=<pipeline>` | Builds and tests the dbt models |
+| `make run-export name=<pipeline>` | Sends the marts somewhere else |
+| `make run-pipeline name=<pipeline>` | All three, in order |
+| `make integration-tests name=<pipeline>` | The same, always in dev. `step=ingest` runs one step, and `twice=1` runs it again |
+| `make metrics name=<pipeline>` | Cost and test coverage, for the pull request |
+
+`full=1` drops saved state and redoes everything.
+
+**Without a partner:** the parts of `unit-tests`, and `metrics`, have no workflow. `pr-checks.yml`, the approval gate and
+the schedules have no command, because they only make sense in GitHub.
+
+## Dev runs
+
+- **Run it twice** (`twice=1`) if the pipeline is new or its loading changed, to check that nothing is duplicated.
+- **Run them from a laptop or a Claude Code session.** Google Cloud only accepts GitHub logins from `main`, so
+  `integration-tests.yml` can't test a branch.
+- **One branch at a time per pipeline.** They all share its dev dataset.
+- **All queries share about 30 GiB a day.** If a limit refuses a query, stop and say so. Don't retry or split it up.
+
+## Conformance tests
+
+They check that every pipeline has the same shape: names, folders, README format, entry points, prefixes, tested keys,
+and its schedule. Once a README says `status: built`, they also compare it with the code. They don't check whether a
+business rule is right, or whether a test is any good.
+
+Fix the pipeline, not the test. If a standard is wrong, change it in its own pull request.
+
+## Cost and coverage
+
+Run `make metrics name=<pipeline>` after a dev run, on the same machine, and paste the table into the pull request. Fill
+in "Before" from the pipeline's last one.
+
+| Number | How it's measured |
+| --- | --- |
+| **Cost per run** | What BigQuery billed for the pipeline's own queries during each step's last dev run, at $6.25 per TiB. Leaves out storage, GitHub minutes, Supabase, paid sources and the free 1 TiB a month |
+| **Python coverage** | Lines of `ingest/` and `export/` that the tests run |
+| **Models tested** | dbt models and snapshots with at least one data or unit test |
+| **Keys tested** | dbt models and snapshots with a key tested as unique and not null |
+
+There are no targets yet. For `shared/`, `make metrics name=shared` shows Python coverage only.
+
+## Logs
+
+Anyone can read the logs once the repo is public. GitHub hides the values of secrets, but nothing else.
+
+- Print row counts, table names and sizes. Never rows, settings or error details that include a login.
+- Never upload `target/`, `.dlt/` or logs as artifacts. They hold the project ID.

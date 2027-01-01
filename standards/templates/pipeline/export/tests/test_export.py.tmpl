@@ -1,0 +1,28 @@
+import csv
+
+import pytest
+
+from pipelines.[[name]].export import pipeline
+from shared.settings import Run
+
+FILE = "[[name]]/dev/export/TODO_export/latest.csv"
+
+
+def test_every_row_is_exported(mart, bucket):
+    mart.rows = [{"TODO_key": 1}, {"TODO_key": 2}]
+    pipeline.run(Run(pipeline.NAME))
+    with (bucket / FILE).open() as file:
+        assert [row["TODO_key"] for row in csv.DictReader(file)] == ["1", "2"]
+
+
+def test_an_empty_mart_keeps_the_last_export(mart, bucket):
+    mart.rows = [{"TODO_key": 1}]
+    pipeline.run(Run(pipeline.NAME))
+    before = (bucket / FILE).read_text()
+    mart.rows = []
+    with pytest.raises(Exception, match="nothing was exported"):
+        pipeline.run(Run(pipeline.NAME))
+    assert (bucket / FILE).read_text() == before
+
+
+# TODO: one test for each export rule in the README

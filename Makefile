@@ -8,7 +8,8 @@
 #   limit=3   run-ingest only: load 3 pages into a local DuckDB file
 # integration-tests also takes step=ingest, transform or export, and twice=1 to run it again.
 
-.PHONY: unit-tests lint pytest dbt-checks run-ingest run-transform run-export run-pipeline integration-tests
+.PHONY: unit-tests lint pytest dbt-checks conformance-tests metrics run-ingest run-transform run-export \
+	run-pipeline integration-tests
 
 # Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
 # shared.run checks them all, including whether prd is allowed.
@@ -17,7 +18,7 @@ run = uv run python -m shared.run $(1) "$${name:?Add name=<pipeline>}" --env $(2
 
 # Checks. None of them connect to Google Cloud.
 
-unit-tests: lint pytest dbt-checks ## Every check a pull request must pass
+unit-tests: lint pytest dbt-checks conformance-tests ## Every check a pull request must pass
 
 lint: ## Python style
 	uv run ruff check .
@@ -38,6 +39,14 @@ dbt-checks: ## Parse every dbt project and check its SQL style
 	done
 	uv run sqlfluff lint pipelines
 	cd transform && uv run dbt deps && uv run dbt parse && uv run sqlfluff lint .
+
+conformance-tests: ## Whether every pipeline has the shape that standards/ asks for
+	uv run pytest standards/conformance-tests
+
+# For the pull request
+
+metrics: ## What a pipeline's last dev run cost, and how much of it is tested. name=shared works too
+	@uv run python -m shared.metrics "$${name:?Add name=<pipeline>}"
 
 # Runs
 

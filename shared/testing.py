@@ -27,6 +27,7 @@ def no_cloud(tmp_path, monkeypatch):
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(command_line, "load_dotenv", lambda *args: None)
+    monkeypatch.setattr(command_line, "RUNS", tmp_path / "runs")
 
     def refuse():
         raise AssertionError("a test tried to log in to Google Cloud")

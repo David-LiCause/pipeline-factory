@@ -1,95 +1,70 @@
 # pipeline-factory
-Personal software factory for building data pipelines. 
 
-## Running a pipeline
+A personal software factory for data pipelines. Each one loads a source with dlt, cleans it with dbt in BigQuery, and can
+send the result somewhere else. I decide what a pipeline is for and how it should behave. AI writes the code.
 
-Copy `.env.example` to `.env` and fill it in, then log in once with `gcloud auth application-default login`.
-Your Google account needs permission to act as the agent service account.
+## What I review
 
-```sh
-make run-pipeline name=cms_medicare_ncd         # every step, in dev
-make run-ingest name=cms_medicare_ncd           # only load the source tables
-make run-transform name=cms_medicare_ncd        # only build and test the dbt models
-make run-export name=<pipeline>                 # only send the marts somewhere else, if it has an export
-make run-pipeline name=cms_medicare_ncd full=1  # drop saved state and redo everything
-make run-ingest name=cms_medicare_ncd limit=1   # into a local DuckDB file
-```
+| | Where |
+| --- | --- |
+| **Intent and business rules** | Each pipeline's README |
+| **Cost per run** | Each pull request |
+| **Test coverage** | Each pull request |
 
-Everything a pipeline makes goes in one BigQuery dataset, `<pipeline>__dev` or `<pipeline>__prd`, which the run
-creates if it's missing. Always build models with `make`, not `dbt` directly, so that dev tables expire.
+I don't read the code. Checks make sure that every pipeline has the same shape and matches its README, and changes to
+shared code, standards and READMEs wait for my approval.
 
-To check a change:
+## Pipelines
 
-```sh
-make unit-tests                                        # every check a pull request must pass, with no Google Cloud access
-make integration-tests name=cms_medicare_ncd twice=1   # run it in dev twice, to check that nothing is duplicated
-```
+| Pipeline | What it has | Status |
+| --- | --- | --- |
+| [`cms_medicare_ncd`](pipelines/cms_medicare_ncd/README.md) | What Medicare covers nationally | README waiting for my answers. Not in prd yet |
+| `hugging_face` | Popular AI models, datasets and Spaces | Older structure, turned off |
+| `clinicaltrials_gov` | Sepsis trials | Older structure, turned off |
 
-`make lint`, `make pytest` and `make dbt-checks` run one part of `unit-tests`.
+## How a pipeline gets built
 
-The other two pipelines haven't moved to this structure yet, so they use older commands:
+1. **Define intent:** AI interviews me, and writes the first half of the README.
+2. **Build ingest:** AI loads the source in dev.
+3. **Profile:** AI explores the data, and turns anything unclear into questions.
+4. **Define business rules:** I answer the questions, which finishes the README.
+5. **Build transform, then export:** AI makes the code match the README, and reports on each rule.
+6. **Launch:** I start the first prd runs, then turn on the schedule.
 
-```sh
-uv run python -m pipelines.clinicaltrials_gov --full   # drop saved state and reload everything
-uv run python -m pipelines.hugging_face --limit 3      # 3 pages into a local DuckDB file
-```
+The full process is in [`standards/docs/process.md`](standards/docs/process.md), and the rest of the rules are in
+[`standards/`](standards/AGENTS.md).
 
-In a Claude Code cloud session, skip the `.env` file and the login. Set `GCP_PROJECT_ID` and `GCP_BUCKET` as
-environment variables, and add the service account key as a **network secret** for `bigquery.googleapis.com` and
-`storage.googleapis.com`. A proxy adds the login to each request, so the code only holds a placeholder. The
-Supabase export hasn't been tested there.
+## Setup
 
-Prod is loaded and exported only by the scheduled GitHub Actions workflows on `main`.
+1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync`.
+2. Copy `.env.example` to `.env` and fill it in.
+3. Run `gcloud auth application-default login`. Your Google account needs permission to act as the agent service account.
+4. Try it: `make run-pipeline name=cms_medicare_ncd` runs a whole pipeline in dev.
 
-## Building the older dbt models
+**In a Claude Code cloud session,** skip steps 2 and 3. Set `GCP_PROJECT_ID` and `GCP_BUCKET` as environment variables, and
+add the service account key as a **network secret** for `bigquery.googleapis.com` and `storage.googleapis.com`. A proxy
+adds the login to each request, so the code only holds a placeholder. The Supabase export hasn't been tested there.
 
-The dbt project in `transform/` turns the raw tables of ClinicalTrials.gov and Hugging Face into marts. Load the
-pipeline first, then:
+**Supabase** is only needed for exports to it. [`export.md`](standards/docs/export.md#setting-up-supabase) has the setup.
 
-```sh
-cd transform
-uv run dbt deps                                                       # once, to install packages
-uv run --env-file ../.env dbt build --select tag:hugging_face         # build and test one pipeline in dev
-uv run --env-file ../.env dbt build --select tag:clinicaltrials_gov --full-refresh   # after a --full load
-uv run sqlfluff lint .                                                # check the SQL style
-```
-
-Models go in a separate dataset for each pipeline, such as `hugging_face_dbt_dev`. Terraform creates
-the datasets; dbt stops if one is missing. Prod is built only by the scheduled workflows, after the load.
-
-## Exporting the marts
-
-Two pipelines send a finished mart somewhere else. Build the dbt models first, then:
+## Everyday commands
 
 ```sh
-uv run python -m pipelines.hugging_face.export               # repo_summary to a CSV file in the bucket
-uv run python -m pipelines.clinicaltrials_gov.export         # changed trials to Postgres in Supabase
-uv run python -m pipelines.clinicaltrials_gov.export --full  # replace the whole table
+make run-pipeline name=cms_medicare_ncd     # run a pipeline in dev
+make unit-tests                             # every check a pull request must pass
+make metrics name=cms_medicare_ncd          # what the last dev run cost, and test coverage
 ```
 
-- **Hugging Face** replaces `hugging_face/<env>/export/repo_summary/latest.csv` on each run.
-- **ClinicalTrials.gov** writes to the `clinicaltrials_gov_dev` schema, or `clinicaltrials_gov` in prod. Only
-  `--full` removes trials that are gone from the source. Run it after a `--full` load and `--full-refresh` build.
-- **Cost:** each export runs one BigQuery query, which is refused if it would scan over 1 GiB. The trials
-  export fails if the Supabase database passes 400 MB, because the free plan stops at 500 MB.
+[`testing.md`](standards/docs/testing.md) has the rest. To explore data, run `/bigquery-notebook` in Claude Code.
 
-### Setting up Supabase
+## The two older pipelines
 
-Create a project on the free plan, then run this in its SQL editor with a long random password. The login can
-create and own its own schemas, so the export never needs the admin login.
+Until they move, these use their own commands:
 
-```sql
-create role pipeline_exporter with login password 'replace-me';
-grant create on database postgres to pipeline_exporter;
-grant pipeline_exporter to postgres;  -- lets you see the exported tables in the dashboard
+```sh
+uv run python -m pipelines.hugging_face                # load into dev. Add --full to reload everything
+(cd transform && uv run dbt deps && uv run --env-file ../.env dbt build --select tag:hugging_face)
+uv run python -m pipelines.hugging_face.export         # send the finished table to the bucket
 ```
 
-Copy the **session pooler** connection string from the project's Connect panel (GitHub can't reach the direct
-one). Replace the user `postgres.<project>` with `pipeline_exporter.<project>`, and fill in the password.
-Save it as `SUPABASE_DB_URL` in `.env`, and as a GitHub Actions secret for prod. Don't add the exported
-schemas to the project's exposed API schemas.
-
-## Exploring data
-
-Notebooks live in `notebooks/<pipeline>/`. In Claude Code, run `/bigquery-notebook` to start a marimo
-notebook connected to BigQuery and work on it together.
+The same works for `clinicaltrials_gov`, which exports to Supabase.

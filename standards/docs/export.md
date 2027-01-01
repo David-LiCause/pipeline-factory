@@ -1,0 +1,36 @@
+# Export
+
+Sends finished `mrt__` tables somewhere else, with dlt. Only some pipelines have one. Start with `--add export`.
+
+No pipeline has moved its export to this structure yet, so this page is short. It grows with the first two.
+
+- **Same shape as ingest:** `run(run)` in `export/__init__.py`, and `NAME` in `export/pipeline.py`.
+- **Only read `mrt__` tables,** with `marts.read_mart()`. It refuses a query over 1 GiB.
+- **Use a pipeline from `shared.export.runner`:** `csv_pipeline()` for a file in the bucket, or `postgres_pipeline()` for
+  Supabase. Never call `dlt.pipeline()` yourself.
+- **List the columns in the code,** so the export always has the same ones in the same order.
+- **Stop if the mart is empty,** before writing anything, so the last export stays.
+- **Make reruns safe.** Running it twice must not duplicate rows.
+
+## Setting up Supabase
+
+Once, by the owner. Create a project on the free plan, then run this in its SQL editor with a long random password. The
+login can create and own its own schemas, so exports never need the admin login.
+
+```sql
+create role pipeline_exporter with login password 'replace-me';
+grant create on database postgres to pipeline_exporter;
+grant pipeline_exporter to postgres;  -- lets you see the exported tables in the dashboard
+```
+
+Copy the **session pooler** connection string from the project's Connect panel, because GitHub can't reach the direct one.
+Replace the user `postgres.<project>` with `pipeline_exporter.<project>`, and fill in the password. Save it as
+`SUPABASE_DB_URL` in `.env`, and as a GitHub Actions secret for prd. Don't add the exported schemas to the project's
+exposed API schemas.
+
+An export stops if the database passes 400 MB, because the free plan stops at 500 MB.
+
+## Tests
+
+`tests/test_export.py` uses a made-up mart and a local destination: the `mart`, `bucket` and `supabase_db` fixtures in
+`shared/testing.py`. Cover every row arriving, an empty mart, a second run, and each export rule in the README.
