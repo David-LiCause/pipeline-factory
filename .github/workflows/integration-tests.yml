@@ -1,0 +1,40 @@
+# Runs a pipeline in dev, started by hand. It only works on main, so it tests merged code, the
+# Google Cloud login and the run workflows. Test a branch from a laptop with `make integration-tests`.
+#   gh workflow run integration-tests.yml -f name=cms_medicare_ncd
+name: Integration tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: A folder in pipelines/
+        required: true
+        type: string
+      full:
+        description: Drop saved state and redo everything
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  id-token: write # to log in to Google Cloud without a stored key
+
+concurrency:
+  group: ${{ inputs.name }}-dev
+  queue: max # wait for the run in progress; without this, a new run cancels one that's waiting
+
+jobs:
+  pipeline:
+    name: Pipeline
+    uses: ./.github/workflows/run-pipeline.yml
+    with:
+      name: ${{ inputs.name }}
+      env: dev
+      full: ${{ inputs.full }}
+    secrets: # a login for one source or destination only goes to the pipeline that uses it
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      HF_TOKEN: ${{ inputs.name == 'hugging_face' && secrets.HF_TOKEN || '' }}
+      SUPABASE_DB_URL: ${{ inputs.name == 'clinicaltrials_gov' && secrets.SUPABASE_DB_URL || '' }}
