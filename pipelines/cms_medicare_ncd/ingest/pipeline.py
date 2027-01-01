@@ -95,15 +95,9 @@ def table(name: str, text: str, data_hash: str) -> DltResource:
     reader = csv.DictReader(io.StringIO(text, newline=""))
 
     def rows() -> Iterator[list[dict]]:
-        found = list(reader)
-        minimum = MIN_ROWS[f"{runner.PREFIX}{name}"]
-        if len(found) < minimum:
-            raise ValueError(
-                f"{name}.csv has {len(found)} rows, fewer than the minimum of {minimum}"
-            )
         # Saved only if the load succeeds.
         dlt.current.source_state()["content_hash"] = data_hash
-        yield found
+        yield list(reader)
 
     return dlt.resource(
         rows,
@@ -139,4 +133,4 @@ def run(run: Run) -> None:
         warn_if_quiet(csvs["ncd_trkg"])
         return
     raw_files.save_raw(run, f"ncd_{data_hash[:8]}.zip", content)
-    runner.load(pipeline, coverage_determinations(csvs), run)
+    runner.load(pipeline, coverage_determinations(csvs), run, min_rows=MIN_ROWS)

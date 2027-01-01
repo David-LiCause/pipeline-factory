@@ -16,6 +16,7 @@ dev = [
     "marimo>=0.26.1",
     "pandas>=3.1.2",
     "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
     "ruff>=0.17.8",
     "sqlfluff>=4.6.1",
 ]
@@ -24,6 +25,10 @@ dev = [
 pythonpath = ["."]
 testpaths = ["shared", "pipelines", "tests"]
 norecursedirs = ["dbt_packages", "target", ".*"]
+
+[tool.coverage.run]
+# What `make metrics` leaves out.
+omit = ["*/tests/*", "shared/testing.py", "shared/transform/*"]
 
 [tool.ruff]
 line-length = 100

@@ -25,6 +25,7 @@ def make(tmp_path):
     ("args", "expected"),
     [
         ("run-ingest name=a", ["ingest a --env dev"]),
+        ("metrics name=a", ["a"]),
         ("run-ingest name=a limit=3", ["ingest a --env dev --limit 3"]),
         ("run-transform name=a env=prd", ["transform a --env prd"]),
         ("run-export name=a full=1", ["export a --env dev --full"]),

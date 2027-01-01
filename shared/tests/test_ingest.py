@@ -14,13 +14,14 @@ google_credentials = google.google_credentials
 def ingest(local):
     """Load rows into the made-up table src__studies, and get a function that queries it."""
 
-    def go(rows, disposition="replace", table=None, **options):
+    def go(rows, disposition="replace", table=None, minimum=0, **options):
         run = Run("trials", **options)
         studies = dlt.resource(
             rows, name="studies", primary_key="id", write_disposition=disposition, table_name=table
         )
         source = dlt.source(lambda: studies, name="trials")()
-        runner.load(runner.build_pipeline(run, via_gcs=False), source, run)
+        pipeline = runner.build_pipeline(run, via_gcs=False)
+        runner.load(pipeline, source, run, min_rows={"src__studies": minimum})
         return local
 
     return go
@@ -65,12 +66,29 @@ def test_a_full_reload_leaves_the_dbt_models_alone(ingest):
     assert query("select id from stg__studies") == [(2,)]
 
 
+@pytest.mark.parametrize("full", [False, True])
+@pytest.mark.parametrize("rows", [[], [{"id": 3}]])
+def test_a_short_or_empty_load_keeps_the_old_table(ingest, rows, full):
+    query = ingest([{"id": 1}, {"id": 2}])
+    with pytest.raises(ValueError, match=f"src__studies has {len(rows)} rows, fewer than .* 2"):
+        ingest(rows, minimum=2, full=full)
+    assert query("select count(*) from src__studies") == [(2,)]
+    query = ingest([{"id": 3}, {"id": 4}], minimum=2)  # the failed load isn't picked up again
+    assert query("select id from src__studies order by id") == [(3,), (4,)]
+
+
+def test_a_merge_with_nothing_new_passes(ingest):
+    ingest([{"id": 1}], "merge")
+    query = ingest([], "merge")
+    assert query("select count(*) from src__studies") == [(1,)]
+
+
 def test_limited_runs_stay_on_this_machine(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "LOCAL_DIR", tmp_path / "local")
     run = Run("trials", limit=1)
     pipeline = runner.build_pipeline(run, via_gcs=True)  # the no_cloud fixture refuses logins
     source = dlt.source(lambda: dlt.resource([{"id": 1}], name="studies"), name="trials")()
-    runner.load(pipeline, source, run)
+    runner.load(pipeline, source, run, min_rows={"src__studies": 2})  # not checked
     assert [file.name for file in (tmp_path / "local").iterdir()] == ["trials.duckdb"]
 
 

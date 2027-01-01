@@ -7,15 +7,19 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import json
 import time
+from datetime import UTC, datetime
+from pathlib import Path
 
 from dotenv import load_dotenv
 
 from shared import dbt
-from shared.settings import ROOT, Run, check_prd_allowed
+from shared.settings import LOCAL_DIR, ROOT, Run, check_prd_allowed
 
 STEPS = ["ingest", "transform", "export"]
 PIPELINES = ROOT / "pipelines"
+RUNS = LOCAL_DIR / "runs"  # when each step last ran in dev, so shared.metrics can find its cost
 
 
 def has_step(name: str, step: str) -> bool:
@@ -24,16 +28,49 @@ def has_step(name: str, step: str) -> bool:
     return (PIPELINES / name / step / file).exists()
 
 
+def pipeline_names() -> list[str]:
+    return sorted(path.name for path in PIPELINES.iterdir() if (path / "__init__.py").exists())
+
+
+def runs_file(name: str) -> Path:
+    return RUNS / f"{name}.json"
+
+
+def last_runs(name: str) -> dict[str, dict]:
+    """When each step last ran in dev on this machine. A step whose last run failed isn't there."""
+    file = runs_file(name)
+    return json.loads(file.read_text()) if file.exists() else {}
+
+
+def save_run(step: str, run: Run, started: datetime | None) -> None:
+    """Record a finished dev run, or forget the last one if `started` is None."""
+    if run.env != "dev" or run.limit:
+        return
+    record = last_runs(run.name)
+    record.pop(step, None)
+    if started:
+        finished = datetime.now(UTC)
+        record[step] = {
+            "started": started.isoformat(),
+            "finished": finished.isoformat(),
+            "full": run.full,
+        }
+    RUNS.mkdir(parents=True, exist_ok=True)
+    runs_file(run.name).write_text(json.dumps(record, indent=2))
+
+
 def run_step(step: str, run: Run) -> None:
     """Errors propagate, so a failure exits non-zero and later steps don't run."""
     target = "a local DuckDB file" if run.limit else run.env
     print(f"{run.name}: {step} in {target}", flush=True)
-    started = time.monotonic()
+    save_run(step, run, None)
+    clock, started = time.monotonic(), datetime.now(UTC)
     if step == "transform":
         dbt.run(run)
     else:
         importlib.import_module(f"pipelines.{run.name}.{step}").run(run)
-    print(f"{run.name}: {step} finished in {time.monotonic() - started:.0f}s", flush=True)
+    print(f"{run.name}: {step} finished in {time.monotonic() - clock:.0f}s", flush=True)
+    save_run(step, run, started)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -46,7 +83,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
 
     # Checked before the name is used to import anything.
-    names = sorted(path.name for path in PIPELINES.iterdir() if (path / "__init__.py").exists())
+    names = pipeline_names()
     if args.name not in names:
         parser.error(f"no pipeline called {args.name!r}. Choose from: {', '.join(names)}")
     if args.step == "pipeline":
