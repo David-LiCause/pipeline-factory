@@ -28,7 +28,7 @@ def make_study(number, updated, title="First title"):
 
 @pytest.fixture
 def api(monkeypatch):
-    """A stand-in for the API that filters by date and serves two trials per page."""
+    """A stand-in for the API that serves two trials per page."""
 
     class Api:
         studies = []
@@ -37,15 +37,9 @@ def api(monkeypatch):
         def send(self, session, request, **kwargs):
             params = {k: v[0] for k, v in parse_qs(urlparse(request.url).query).items()}
             self.requests.append(params)
-            start = params["filter.advanced"].split("RANGE[")[1].split(",")[0]
-            found = [
-                s
-                for s in self.studies
-                if s["protocolSection"]["statusModule"]["lastUpdatePostDateStruct"]["date"] >= start
-            ]
             offset = int(params.get("pageToken", 0))
-            page = {"studies": found[offset : offset + 2]}
-            if offset + 2 < len(found):
+            page = {"studies": self.studies[offset : offset + 2]}
+            if offset + 2 < len(self.studies):
                 page["nextPageToken"] = str(offset + 2)
             response = Response()
             response.status_code = 200
@@ -56,6 +50,7 @@ def api(monkeypatch):
     stub = Api()
     stub.requests = []
     monkeypatch.setattr(Session, "send", lambda session, req, **kw: stub.send(session, req, **kw))
+    monkeypatch.setattr(trials, "MIN_ROWS", {"src__studies": 1})
     return stub
 
 
@@ -66,39 +61,28 @@ def test_every_page_is_loaded(local, api):
     assert [r.get("pageToken") for r in api.requests] == [None, "2", "4"]
 
 
-def test_the_next_run_starts_a_week_before_the_last_update(local, api):
-    api.studies = [make_study(1, "2026-01-01"), make_study(2, "2026-03-20")]
-    trials.run(Run(trials.NAME))
-    trials.run(Run(trials.NAME))
-    starts = [r["filter.advanced"] for r in api.requests]
-    assert starts == [
-        "AREA[LastUpdatePostDate]RANGE[1999-01-01,MAX]",
-        "AREA[LastUpdatePostDate]RANGE[2026-03-13,MAX]",
-    ]
-    assert local("select count(*) from src__studies") == [(2,)]
-
-
-def test_an_updated_trial_replaces_its_old_version(local, api):
+@pytest.mark.parametrize("full", [False, True])
+def test_a_second_run_replaces_the_first(local, api, full):
     api.studies = [make_study(1, "2026-03-20"), make_study(2, "2026-03-20")]
     trials.run(Run(trials.NAME))
-    # Same date as before, which a cursor without an overlap would miss.
-    api.studies[0] = make_study(1, "2026-03-20", title="Second title")
-    trials.run(Run(trials.NAME))
+    # The first trial changes, even though its date doesn't. The second leaves the source.
+    api.studies = [make_study(1, "2026-03-20", title="Second title")]
+    trials.run(Run(trials.NAME, full=full))
     title = "protocol_section__identification_module__brief_title"
-    titles = local(f"select {title} from src__studies order by nct_id")
-    assert titles == [("Second title",), ("First title",)]
+    assert local(f"select nct_id, {title} from src__studies") == [("NCT00000001", "Second title")]
     conditions = "src__studies__protocol_section__conditions_module__conditions"
-    assert local(f"select count(*) from {conditions}") == [(4,)]
+    assert local(f"select count(*) from {conditions}") == [(2,)]
 
 
-def test_full_drops_trials_that_no_longer_match(local, api):
-    api.studies = [make_study(1, "2026-03-20"), make_study(2, "2026-03-20")]
+@pytest.mark.parametrize("full", [False, True])
+def test_too_few_trials_keeps_the_old_ones(local, api, monkeypatch, full):
+    api.studies = [make_study(n, "2026-03-20") for n in range(3)]
+    monkeypatch.setattr(trials, "MIN_ROWS", {"src__studies": 3})
     trials.run(Run(trials.NAME))
-    api.studies = api.studies[:1]
-    trials.run(Run(trials.NAME))
-    assert local("select count(*) from src__studies") == [(2,)]
-    trials.run(Run(trials.NAME, full=True))
-    assert local("select count(*) from src__studies") == [(1,)]
+    api.studies = api.studies[:2]
+    with pytest.raises(ValueError, match="src__studies has 2 rows"):
+        trials.run(Run(trials.NAME, full=full))
+    assert local("select count(*) from src__studies") == [(3,)]
 
 
 def test_results_stay_as_json_and_nesting_is_limited(local, api):
