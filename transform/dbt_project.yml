@@ -15,14 +15,8 @@ models:
       clinicaltrials_gov:
         +schema: clinicaltrials_gov_dbt
         +tags: clinicaltrials_gov
-      hugging_face:
-        +schema: hugging_face_dbt
-        +tags: hugging_face
     marts:
       +materialized: table
       clinicaltrials_gov:
         +schema: clinicaltrials_gov_dbt
         +tags: clinicaltrials_gov
-      hugging_face:
-        +schema: hugging_face_dbt
-        +tags: hugging_face

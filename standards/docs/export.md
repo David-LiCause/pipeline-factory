@@ -1,8 +1,7 @@
 # Export
 
 Sends finished `mrt__` tables somewhere else, with dlt. Only some pipelines have one. Start with `--add export`.
-
-No pipeline has moved its export to this structure yet, so this page is short. It grows with the first two.
+[`hugging_face`](../../pipelines/hugging_face/export/pipeline.py) is the example to copy from for a CSV file.
 
 - **Same shape as ingest:** `run(run)` in `export/__init__.py`, and `NAME` in `export/pipeline.py`.
 - **Only read `mrt__` tables,** with `marts.read_mart()`. It refuses a query over 1 GiB.
@@ -10,6 +9,7 @@ No pipeline has moved its export to this structure yet, so this page is short. I
   Supabase. Never call `dlt.pipeline()` yourself.
 - **List the columns in the code,** so the export always has the same ones in the same order.
 - **Stop if the mart is empty,** before writing anything, so the last export stays.
+- **dlt adds two columns of its own** to what it sends, `_dlt_load_id` and `_dlt_id`.
 - **Make reruns safe.** Running it twice must not duplicate rows.
 
 ## Setting up Supabase

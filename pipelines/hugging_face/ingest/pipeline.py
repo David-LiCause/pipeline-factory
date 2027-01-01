@@ -26,7 +26,7 @@ API = "https://huggingface.co/api"
 PAGE_SIZE = 1000
 RESERVE = 10  # requests left unused in each rate-limit window, as the three tables load at once
 
-# About three quarters of normal. The load stops before replacing anything if a table has fewer rows.
+# About three quarters of normal. With fewer rows, the load stops before replacing anything.
 MIN_ROWS = {
     "src__models": 260_000,
     "src__datasets": 210_000,
