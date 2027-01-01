@@ -1,0 +1,30 @@
+snapshots:
+  - name: snp__determinations
+    description: >
+      Every version of each policy seen since the first prd run. The current one has no dbt_valid_to,
+      and dbt_valid_from is when a run first saw it. CMS only publishes the latest version, so this
+      can't be rebuilt: never drop, rename or change the key of the prd table.
+    relation: ref('stg__determinations')
+    config:
+      # A new version number is a new row, and the old version closes because it's gone from the
+      # source. A policy that CMS removes closes the same way.
+      unique_key: determination_version_key
+      hard_deletes: invalidate
+      # CMS can edit a policy without raising its version number. Timestamps and the coverage label
+      # are left out, so neither a touched file nor a code change makes a new version.
+      strategy: check
+      check_cols:
+        - title
+        - manual_section
+        - publication_code
+        - coverage_level_code
+        - item_description
+        - indications_and_limitations
+        - is_under_review
+        - version_effective_date
+        - implementation_date
+        - termination_date
+    columns:
+      - name: dbt_scd_id
+        description: Key for one saved version of one policy.
+        data_tests: [unique, not_null]

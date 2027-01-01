@@ -1,32 +1,49 @@
 models:
   - name: mrt__coverage_determinations
     description: >
-      One row per National Coverage Determination (NCD), showing its latest version. A row with a
-      past termination_date is no longer in effect.
+      One row per National Coverage Determination (NCD), showing its latest version. Retired policies
+      are included, so filter on is_retired to see only those in effect.
     columns:
       - name: ncd_id
         description: CMS ID of the determination.
         data_tests: [unique, not_null]
       - name: coverage_level
         description: >
-          full, restricted or none, from the CMS data dictionary. "undocumented" means CMS used a
-          code the dictionary doesn't define.
+          full, restricted or none, from the CMS data dictionary. "no national policy" is CMS code 4,
+          which the dictionary doesn't define: local contractors decide instead.
         data_tests:
+          - not_null
           - accepted_values:
               arguments:
-                values: [full, restricted, none, undocumented]
+                values: [full, restricted, none, no national policy]
+      - name: item_description
+        description: What the item or service is. May contain HTML.
+      - name: indications_and_limitations
+        description: When it's covered and when it isn't. May contain HTML, including whole tables.
+      - name: is_retired
+        description: >
+          Whether CMS has retired this policy: its title says so, its termination date has passed, or
+          it's NCD 38, where only the text says so. Most retired policies have no termination date.
+        data_tests: [not_null]
       - name: is_under_review
-        description: Whether CMS is reviewing this determination.
-      - name: effective_date
-        description: Date this version took effect.
+        description: >
+          CMS's own flag for being under review by its clinical quality office. It's true for about
+          half of all policies, some of them retired, so it doesn't mean a change is coming.
+      - name: version_effective_date
+        description: >
+          Date this version took effect, not when coverage began. 1966-01-01 looks like a placeholder
+          for old policies.
         data_tests: [not_null]
       - name: termination_date
-        description: Date this version stopped applying. Empty if it still applies.
+        description: Date this version stopped applying. Empty for most retired policies.
+      - name: last_updated_at
+        description: When CMS last changed this policy. CMS doesn't give a time zone.
+        data_tests: [not_null]
 
   - name: mrt__coverage_determination_categories
     description: >
-      One row per determination and Medicare benefit category, for the latest version. A
-      determination can have several categories, or none.
+      One row per determination and Medicare benefit category, for the latest version. Policies with
+      no category aren't here. Some have many, so counts per category can't be added up.
     columns:
       - name: determination_category_key
         description: Key made from the NCD ID and benefit category code.
@@ -60,3 +77,50 @@ unit_tests:
       rows:
         - {ncd_id: "1", version_number: 10, title: New, publication_title: Manual}
         - {ncd_id: "2", version_number: 1, title: Only, publication_title: null}
+
+  - name: mrt__coverage_determinations_marks_retired_policies
+    description: Retired policies stay in the table, and most have no termination date.
+    model: mrt__coverage_determinations
+    given:
+      - input: ref('stg__determinations')
+        rows:
+          - {ncd_id: "1", version_number: 1, title: Xenon Scan - RETIRED, termination_date: null}
+          - {ncd_id: "2", version_number: 1, title: PET Scans (RETIRED), termination_date: null}
+          - {ncd_id: "3", version_number: 1, title: Terminated, termination_date: "2021-01-01"}
+          - {ncd_id: "4", version_number: 1, title: Ends later, termination_date: "2999-01-01"}
+          - {ncd_id: "5", version_number: 1, title: In effect, termination_date: null}
+          - {ncd_id: "38", version_number: 1, title: Treatment of Obesity, termination_date: null}
+      - input: ref('stg__publications')
+        rows: []
+    expect:
+      rows:
+        - {ncd_id: "1", is_retired: true}
+        - {ncd_id: "2", is_retired: true}
+        - {ncd_id: "3", is_retired: true}
+        - {ncd_id: "4", is_retired: false}
+        - {ncd_id: "5", is_retired: false}
+        - {ncd_id: "38", is_retired: true}
+
+  - name: mrt__coverage_determination_categories_has_one_row_per_pair
+    description: >
+      A policy counts once per category of its latest version. One with no category is left out.
+    model: mrt__coverage_determination_categories
+    given:
+      - input: ref('mrt__coverage_determinations')
+        rows:
+          - {ncd_id: "1", version_number: 2}
+          - {ncd_id: "2", version_number: 1}
+      - input: ref('stg__determination_categories')
+        rows:
+          - {ncd_id: "1", version_number: 1, benefit_category_code: "3"}
+          - {ncd_id: "1", version_number: 2, benefit_category_code: "1"}
+          - {ncd_id: "1", version_number: 2, benefit_category_code: "2"}
+      - input: ref('stg__benefit_categories')
+        rows:
+          - {benefit_category_code: "1", benefit_category: Drugs}
+          - {benefit_category_code: "2", benefit_category: Devices}
+          - {benefit_category_code: "3", benefit_category: Old}
+    expect:
+      rows:
+        - {ncd_id: "1", benefit_category: Drugs}
+        - {ncd_id: "1", benefit_category: Devices}
