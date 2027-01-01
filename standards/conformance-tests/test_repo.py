@@ -1,7 +1,9 @@
 """Rules about the whole repo: workflows, commands and protected paths."""
 
+import json
 import re
 import subprocess
+from fnmatch import fnmatchcase
 
 import helpers
 import pytest
@@ -101,6 +103,68 @@ def test_the_right_paths_are_protected(path, protected):
     # grep is what the workflow uses, and its patterns aren't quite the same as Python's.
     found = subprocess.run(["grep", "-qE", pattern], input=f"{path}\n", text=True)
     assert (found.returncode == 0) == protected
+
+
+def refused(command: str) -> bool:
+    """Whether .claude/settings.json refuses a command, by the rules Claude Code uses."""
+    rules = json.loads((ROOT / ".claude/settings.json").read_text())["permissions"]["deny"]
+    patterns = [rule[5:-1] for rule in rules if rule.startswith("Bash(")]
+    return any(
+        fnmatchcase(command, pattern)
+        # "gh pr merge *" also matches "gh pr merge", if that's its only wildcard.
+        or (pattern.count("*") == 1 and pattern.endswith(" *") and command == pattern[:-2])
+        for pattern in patterns
+    )
+
+
+def test_the_agent_settings_only_refuse():
+    settings = json.loads((ROOT / ".claude/settings.json").read_text())
+    assert set(settings) == {"$schema", "permissions"}
+    assert set(settings["permissions"]) == {"deny"}
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "gh pr merge",
+        "gh pr merge 12 --merge",
+        "gh api -X PUT repos/{owner}/{repo}/pulls/12/merge",
+        "gh api repos/{owner}/{repo}/pulls/12/merge -X PUT -f merge_method=merge",
+        "gh api repos/{owner}/{repo}/merges -f base=main -f head=claude/x",
+        "gh api graphql -f query='mutation { mergePullRequest(input: {}) { clientMutationId } }'",
+        "gh api repos/{owner}/{repo}/actions/runs/1/pending_deployments -f state=approved",
+        "gh pr review 12 --approve",
+        "gh workflow run schedule-cms_medicare_ncd.yml",
+        "gh workflow enable schedule-cms_medicare_ncd.yml",
+        "gh run rerun 1 --failed",
+        "gh api repos/{owner}/{repo}/actions/workflows/1/dispatches -f ref=main",
+        "gh api -X PUT repos/{owner}/{repo}/actions/workflows/1/enable",
+        "gh api -X POST repos/{owner}/{repo}/actions/runs/1/rerun-failed-jobs",
+        "git push origin main",
+        "git push origin main --force",
+        "git push origin HEAD:main",
+        "git push origin HEAD:refs/heads/main",
+        "gh api -X PATCH repos/{owner}/{repo}/git/refs/heads/main -f sha=abc",
+    ],
+)
+def test_agents_are_refused_what_only_the_owner_does(command):
+    assert refused(command)
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "git push -u origin claude/issue-21-demo-build-ingest",
+        "git merge origin/main",
+        "gh api repos/{owner}/{repo}/pulls -f head=claude/x -f base=main -F body=@pr.md",
+        "gh api repos/{owner}/{repo}/pulls/12/comments/3/replies -f body=Done",
+        "gh api repos/{owner}/{repo}/issues/12/labels -f labels[]=blocked",
+        "gh workflow list --all",
+        "gh run view 1 --log-failed",
+    ],
+)
+def test_agents_can_still_do_their_work(command):
+    assert not refused(command)
 
 
 def test_instructions_are_in_agents_md():
