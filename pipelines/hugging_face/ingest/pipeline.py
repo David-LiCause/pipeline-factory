@@ -207,8 +207,9 @@ def history_rows(asset: str, copy: Copy, files: Downloads) -> pa.Table:
     table = pa.table(
         {
             "asset_type": pa.repeat(asset, rows),
-            "_id": found["_id"],
-            "id": found["id"],
+            # Older copies hold text as string and newer ones as large_string. One table needs one.
+            "_id": found["_id"].cast(pa.string()),
+            "id": found["id"].cast(pa.string()),
             "catalog_date": pa.repeat(pa.scalar(copy.day, pa.date32()), rows),
         }
         | {

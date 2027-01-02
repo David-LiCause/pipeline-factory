@@ -299,6 +299,15 @@ def test_history_keeps_only_the_numbers_and_leaves_missing_ones_empty(ingest, hu
     ) == [(None, None, 5, 1.5)]
 
 
+def test_history_reads_copies_that_store_text_differently(ingest, hub):
+    commit, day, _ = hub.commits[0]
+    sink = io.BytesIO()
+    pq.write_table(pa.Table.from_pylist([asset(5)]), sink)  # plain string, as old copies have
+    hub.commits[0] = (commit, day, {"models.parquet": sink.getvalue()})
+    query = ingest()
+    assert count(query, "src__engagement_history") == 9
+
+
 def test_history_has_one_row_per_asset_and_date(ingest, hub):
     low = asset(1, trendingScore=0.0)
     hub.publish("2025-02-05", model=[low, low | {"trendingScore": 2.0}, asset(2)])
