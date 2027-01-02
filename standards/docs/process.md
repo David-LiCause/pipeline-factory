@@ -149,8 +149,9 @@ together.
 - **Use `gh api` with REST paths,** such as `gh api repos/{owner}/{repo}/pulls`, typed as written. `gh pr` and `gh issue`
   don't work in cloud sessions.
 
-`.claude/settings.json` refuses the usual commands for merging, approving, pushing to `main` and starting a prd run. They can
-be written other ways, so these stay rules: never do them.
+`.claude/settings.json` refuses the usual commands for merging, approving, pushing to `main`, starting a prd run and changing
+GitHub's protections (rulesets, branch protection, environments, Actions permissions and repo settings). They can be
+written other ways, so these stay rules: never do them.
 
 ### Claiming a ticket
 
