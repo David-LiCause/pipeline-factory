@@ -12,34 +12,44 @@
 #   make compare tables="old.a=new.b old.c=new.d"              one table against another
 #   ignore=a,b leaves out more columns
 
-.PHONY: unit-tests lint pytest dbt-checks conformance-tests metrics compare run-ingest \
-	run-transform run-export run-pipeline integration-tests
+.PHONY: unit-tests lint ruff-check ruff-format pytest dbt-checks dbt-parse sql-style \
+	conformance-tests metrics compare run-ingest run-transform run-export run-pipeline \
+	integration-tests
 
 # Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
 # shared.run checks them all, including whether prd is allowed.
 run = uv run python -m shared.run $(1) "$${name:?Add name=<pipeline>}" --env $(2) \
 	$(if $(filter 1,$(full)),--full) $${limit:+--limit "$$limit"}
 
-# Checks. None of them connect to Google Cloud.
+# Checks. None of them connect to Google Cloud. Add -k to see every failure, not only the first.
+# Each part of unit-tests is its own check on a pull request, so it has to work alone.
 
 unit-tests: lint pytest dbt-checks conformance-tests ## Every check a pull request must pass
 
-lint: ## Python style
+lint: ruff-check ruff-format ## Python style
+
+ruff-check:
 	uv run ruff check .
+
+ruff-format:
 	uv run ruff format --check .
 
 pytest: ## Python tests
 	uv run pytest
 
+dbt-checks: dbt-parse sql-style ## Parse every dbt project and check its SQL style
+
 # Parsing needs these two set, but never connects.
-dbt-checks: export GCP_PROJECT_ID = not-used
-dbt-checks: export GCP_SERVICE_ACCOUNT = not-used
-dbt-checks: ## Parse every dbt project and check its SQL style
-	@set -e; for project in pipelines/*/transform; do \
+dbt-parse: export GCP_PROJECT_ID = not-used
+dbt-parse: export GCP_SERVICE_ACCOUNT = not-used
+dbt-parse:
+	@failed=0; for project in pipelines/*/transform; do \
 		echo "$$project"; \
-		uv run dbt deps --project-dir "$$project" --profiles-dir shared/transform; \
-		uv run dbt parse --project-dir "$$project" --profiles-dir shared/transform; \
-	done
+		uv run dbt deps --project-dir "$$project" --profiles-dir shared/transform && \
+		uv run dbt parse --project-dir "$$project" --profiles-dir shared/transform || failed=1; \
+	done; exit $$failed
+
+sql-style:
 	uv run sqlfluff lint pipelines
 
 conformance-tests: ## Whether every pipeline has the shape that standards/ asks for

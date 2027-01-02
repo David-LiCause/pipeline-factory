@@ -1,4 +1,4 @@
-# Runs `make unit-tests`: every check that needs no access to Google Cloud.
+# The parts of `make unit-tests`, each as its own check. None needs access to Google Cloud.
 name: Unit tests
 
 on:
@@ -12,10 +12,22 @@ permissions:
 env:
   UV_LOCKED: "1" # fail if uv.lock is out of date, rather than updating it
 
+# Pull requests require these jobs by name, as "Checks / Lint", "Checks / Unit tests",
+# "Checks / Conformance tests" and "Checks / dbt checks". Renaming one, or the job in pr-checks.yml,
+# blocks every pull request until the ruleset on main is updated too.
 jobs:
-  # Pull requests require this job by name, as "Checks / Unit tests". Renaming it, or the job in
-  # pr-checks.yml, blocks every pull request until the ruleset on main is updated too.
-  unit-tests:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make -k lint # -k reports every failure, not only the first
+
+  unit:
     name: Unit tests
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -24,4 +36,26 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - run: make -k unit-tests # -k reports every failure, not only the first
+      - run: make pytest
+
+  conformance:
+    name: Conformance tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make conformance-tests
+
+  dbt:
+    name: dbt checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make -k dbt-checks # -k reports every failure, not only the first

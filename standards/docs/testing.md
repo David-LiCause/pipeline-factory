@@ -2,7 +2,7 @@
 
 | | What it runs | When |
 | --- | --- | --- |
-| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request |
+| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request, as four checks |
 | **Dev runs** | `make integration-tests name=<pipeline>`: the real pipeline, in dev | Before merging a change to a pipeline's ingest, transform or export, or to `shared/` |
 | **Data checks** | Row counts, type changes, dbt's tests, source freshness | Part of each step, so every run, in dev and prd |
 
@@ -16,7 +16,7 @@ dev unless told otherwise, and only GitHub Actions on `main` can use prd.
 
 | Command | What it does |
 | --- | --- |
-| `make unit-tests` | `lint`, `pytest`, `dbt-checks` and `conformance-tests`. Each also works alone |
+| `make unit-tests` | `lint`, `pytest`, `dbt-checks` and `conformance-tests`. Each also works alone, and is its own check on a pull request. `-k` shows every failure, not only the first |
 | `make run-ingest name=<pipeline>` | Loads the source tables. `limit=3` loads 3 pages into a local file instead |
 | `make run-transform name=<pipeline>` | Builds and tests the dbt models |
 | `make run-export name=<pipeline>` | Sends the marts somewhere else |

@@ -16,8 +16,15 @@ WORKFLOWS = {
     for file in sorted((ROOT / ".github/workflows").glob("*.yml"))
 }
 GATE = "pr-manual-approval-gate.yml"
+CHECKS = {  # each job in unit-tests.yml, and the part of `make unit-tests` that it runs
+    "Lint": "lint",
+    "Unit tests": "pytest",
+    "Conformance tests": "conformance-tests",
+    "dbt checks": "dbt-checks",
+}
+PARTS_OF_CHECKS = {"ruff-check", "ruff-format", "dbt-parse", "sql-style"}
 # standards/docs/testing.md says why these have no partner.
-ONLY_COMMANDS = {"lint", "pytest", "dbt-checks", "conformance-tests", "metrics", "compare"}
+ONLY_COMMANDS = {*CHECKS.values(), *PARTS_OF_CHECKS, "metrics", "compare"}
 ONLY_WORKFLOWS = {"pr-checks", "pr-manual-approval-gate"}
 
 
@@ -71,7 +78,19 @@ def test_the_checks_that_the_ruleset_requires_keep_their_names():
     gate, checks = WORKFLOWS[GATE]["jobs"], WORKFLOWS["pr-checks.yml"]["jobs"]
     assert [job["name"] for job in gate.values()] == ["Protected paths", "Manual approval"]
     assert [job["name"] for job in checks.values()] == ["Checks"]
-    assert [job["name"] for job in WORKFLOWS["unit-tests.yml"]["jobs"].values()] == ["Unit tests"]
+    assert [job["name"] for job in WORKFLOWS["unit-tests.yml"]["jobs"].values()] == list(CHECKS)
+
+
+def test_pull_requests_run_every_part_of_unit_tests():
+    makefile = (ROOT / "Makefile").read_text()
+    parts = re.search(r"^unit-tests: ([a-z -]+?) *(?:##|$)", makefile, re.M)[1].split()
+    assert sorted(parts) == sorted(CHECKS.values())
+    for job in WORKFLOWS["unit-tests.yml"]["jobs"].values():
+        commands = [step["run"] for step in job["steps"] if "run" in step]
+        part = CHECKS[job["name"]]
+        assert commands in ([f"make {part}"], [f"make -k {part}"])
+        # A skipped job counts as passed, and so does one that may fail.
+        assert not {"if", "continue-on-error"} & {*job, *(key for s in job["steps"] for key in s)}
 
 
 @pytest.mark.parametrize(

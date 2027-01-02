@@ -31,7 +31,13 @@ Sends demo.
 """
 UNREADY_README = README + "\n## Open questions\n\n- **T1. Which?**\n"
 GREEN = "## Status: 🟢 Ready to merge\n\nCloses #{}"
-PASSED = {"Checks / Unit tests": "success", "Protected paths": "success"}
+PASSED = {
+    "Checks / Lint": "success",
+    "Checks / Unit tests": "success",
+    "Checks / Conformance tests": "success",
+    "Checks / dbt checks": "success",
+    "Protected paths": "success",
+}
 
 
 def ago(**time) -> datetime:
