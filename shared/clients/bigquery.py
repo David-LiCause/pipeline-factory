@@ -23,6 +23,9 @@ def ensure_datasets(run: Run, *, merges: bool = False) -> None:
     """Create this run's dataset if it's missing, and correct its settings if it isn't.
 
     Tables in dev expire, and tables in prd never do. Merging also needs dlt's own staging dataset.
+
+    The dataset is made here, before dlt or dbt runs, because dlt can create one but can't set a
+    default expiry on it. The tables from a first dev run would then never expire.
     """
     bq = client()
     expiry = DEV_EXPIRY_DAYS * 24 * 60 * 60 * 1000 if run.env == "dev" else None

@@ -20,10 +20,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
 ROBOT = "🤖"  # starts every comment an agent writes, since it posts from the owner's account
-MAX_WAITING = 3  # open pull requests, before new work has to wait
 CLAIM_LASTS = timedelta(hours=24)
 RACE = timedelta(minutes=1)  # two claims closer together than this were made at the same time
 PARTS = {1: ("build-ingest", "profile-data"), 2: ("build-transform", "build-export")}
+FIRST = {second: first for first, second in PARTS.values()}
 SKILLS = PARTS[1] + PARTS[2]  # safe to run alone, in the order a pipeline needs them
 # The README section that each skill builds from.
 SECTIONS = dict(
@@ -34,8 +34,8 @@ WAITS = ("blocked", "waiting-for-owner", "human-task")
 OWNERS_CHECK = "Manual approval"
 
 NAME = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*"
-TICKET_BRANCH = re.compile(rf"claude/issue-(\d+)-({NAME})-({'|'.join(SKILLS)})(?:-\d+)?")
-OTHER_BRANCH = re.compile(rf"claude/({NAME})-(?:intent|business-rules|launch)")
+TICKET_BRANCH = re.compile(rf"claude/issue-(\d+)-({NAME})-({'|'.join(SKILLS)})")
+OTHER_BRANCH = re.compile(rf"claude/({NAME})-(?:intent|business-rules|launch|{'|'.join(SKILLS)})")
 
 
 @dataclass
@@ -46,8 +46,6 @@ class Ticket:
     open: bool = True
     labels: set[str] = field(default_factory=set)
     body: str = ""
-    # Pull requests that were turned down, and that a 🤖 comment on the ticket asked about.
-    asked_about: set[int] = field(default_factory=set)
 
     def line(self, label: str) -> str:
         """The value of a line such as "**Skill:** build-ingest"."""
@@ -119,14 +117,6 @@ def _owners(check: str) -> bool:
 
 
 @dataclass
-class Schedule:
-    pipeline: str
-    state: str
-    last_result: str = ""
-    last_run: int | None = None
-
-
-@dataclass
 class State:
     """What GitHub says now."""
 
@@ -136,7 +126,6 @@ class State:
     pulls: list[PullRequest] = field(default_factory=list)
     branches: dict[str, datetime] = field(default_factory=dict)  # claude/ ones: last commit
     readmes: dict[str, str] = field(default_factory=dict)  # each pipeline's, on main
-    schedules: list[Schedule] = field(default_factory=list)
 
     def ticket(self, number: int) -> Ticket | None:
         return next((t for t in self.tickets if t.number == number), None)
@@ -225,18 +214,44 @@ def readme_problem(state: State, pipeline: str, skill: str) -> str:
 
 
 def turned_down(state: State, ticket: Ticket) -> int | None:
-    """The ticket's last pull request, if the owner closed it and hasn't been asked why yet."""
+    """The ticket's last pull request, if the owner closed it without merging."""
     pulls = state.pulls_for(ticket.number)
-    if not pulls or pulls[-1].open or pulls[-1].merged:
-        return None
-    return None if pulls[-1].number in ticket.asked_about else pulls[-1].number
+    return pulls[-1].number if pulls and not pulls[-1].open and not pulls[-1].merged else None
 
 
-def waiting_pulls(state: State) -> list[int]:
-    return [p.number for p in state.pulls if p.open and p.branch.startswith("claude/")]
+def in_use(state: State, ticket: Ticket) -> list[str]:
+    """Other work that uses the pipeline's dev dataset, so the ticket has to wait for it."""
+    found = [b for b, when in state.claims(ticket.pipeline).items() if state.fresh(when)]
+    for pull in state.pulls:
+        if not pull.open or _pipeline_of(pull.branch) != ticket.pipeline:
+            continue
+        if pull.is_for(ticket.number):
+            continue
+        match = TICKET_BRANCH.fullmatch(pull.branch)
+        # The second skill of a part doesn't wait for the first one's merge.
+        if not match or match[3] != FIRST.get(ticket.skill):
+            found.append(f"#{pull.number} is open")
+        elif pull.open_requests():
+            found.append(f"#{pull.number} has changes to make first")
+    return found
 
 
-def not_ready(state: State, ticket: Ticket, *, check_room: bool = True) -> list[str]:
+def change_requests(state: State, pipeline: str = "") -> dict[int, list[str]]:
+    """What the owner asked for on open pull requests, unless their pipeline is claimed."""
+    found = {}
+    for pull in state.pulls:
+        name = _pipeline_of(pull.branch)
+        if not pull.open or not pull.branch.startswith("claude/"):
+            continue
+        if "waiting-for-owner" in pull.labels or (pipeline and name != pipeline):
+            continue
+        requests = [c.text for c in pull.open_requests()]
+        if requests and not any(state.fresh(when) for when in state.claims(name).values()):
+            found[pull.number] = requests
+    return found
+
+
+def not_ready(state: State, ticket: Ticket) -> list[str]:
     """Every reason not to start a ticket now. None means it's ready."""
     if ticket.author != state.owner:
         return ["the owner didn't open it"]
@@ -251,26 +266,17 @@ def not_ready(state: State, ticket: Ticket, *, check_room: bool = True) -> list[
     reasons += unmet_needs(state, ticket)
     if problem := readme_problem(state, ticket.pipeline, ticket.skill):
         reasons.append(problem)
-    for branch, when in state.claims(ticket.pipeline).items():
-        if state.fresh(when):
-            reasons.append(f"{ticket.pipeline} is busy: {branch}")
+    reasons += [f"{ticket.pipeline} is busy: {work}" for work in in_use(state, ticket)]
     if built := [p.number for p in state.pulls_for(ticket.number) if p.open or p.merged]:
         reasons.append(f"it already has #{built[-1]}")
     if closed := turned_down(state, ticket):
         reasons.append(f"the owner closed #{closed} without merging it")
-    if check_room and len(waiting_pulls(state)) >= MAX_WAITING:
-        reasons.append(f"{len(waiting_pulls(state))} pull requests are waiting for the owner")
     return reasons
 
 
 def plan(state: State, ticket: Ticket) -> dict:
     """How to start a ticket: which branch, and what it starts from."""
     name = f"claude/issue-{ticket.number}-{ticket.pipeline}-{ticket.skill}"
-    mine = [b for b in state.claims(ticket.pipeline) if _ticket_of(b) == ticket.number]
-    branch, attempt = name, 1
-    while branch in state.branches and branch not in mine or _used(state, branch):
-        attempt += 1
-        branch = f"{name}-{attempt}"
     base = "main"
     if ticket.skill == "build-export":
         for pull in state.pulls:
@@ -282,14 +288,11 @@ def plan(state: State, ticket: Ticket) -> dict:
         "title": ticket.title,
         "pipeline": ticket.pipeline,
         "skill": ticket.skill,
-        "branch": mine[0] if mine else branch,
-        "carry_on": bool(mine),  # from a session that stopped over 24 hours ago
+        "branch": name,
+        # From a session that stopped over 24 hours ago.
+        "carry_on": name in state.claims(ticket.pipeline),
         "base": base,
     }
-
-
-def _used(state: State, branch: str) -> bool:
-    return any(pull.branch == branch for pull in state.pulls)
 
 
 def open_tickets(state: State) -> list[Ticket]:
@@ -302,23 +305,14 @@ def next_issue(state: State) -> dict:
     tickets = [t for t in tickets if t.title.startswith("[AI]") or "ai-task" in t.labels]
     reasons = {t.number: not_ready(state, t) for t in tickets}
     ready = [t for t in tickets if not reasons[t.number]]
-    requests = {
-        p.number: [c.text for c in p.open_requests()]
-        for p in state.pulls
-        if p.open and p.branch.startswith("claude/") and "waiting-for-owner" not in p.labels
-    }
-    requests = {number: found for number, found in requests.items() if found}
+    requests = change_requests(state)
     return {
-        "schedule_problems": schedule_problems(state),
         "changes_requested": requests,  # if there are any, make them and start nothing new
         "next": plan(state, ready[0]) if ready and not requests else None,
-        "ask_why": {
-            t.number: closed
-            for t in tickets
-            if "blocked" not in t.labels and trusted(state, t) and (closed := turned_down(state, t))
-        },
         "skipped": {number: found for number, found in reasons.items() if found},
-        "waiting_for_owner": waiting_pulls(state),
+        "waiting_for_owner": [
+            p.number for p in state.pulls if p.open and p.branch.startswith("claude/")
+        ],
     }
 
 
@@ -346,7 +340,7 @@ def next_part(state: State, pipeline: str = "") -> dict:
     if not pipeline:
         # The oldest ticket that can start. If none can, the oldest one's pipeline says why.
         waiting = [t for t in open_tickets(state) if trusted(state, t) and t.skill in SKILLS]
-        ready = [t for t in waiting if not not_ready(state, t, check_room=False)]
+        ready = [t for t in waiting if not not_ready(state, t)]
         if not waiting:
             return {"pipeline": None, "part": None, "waiting_for": ["a ticket to build"]}
         pipeline = (ready or waiting)[0].pipeline
@@ -358,8 +352,15 @@ def next_part(state: State, pipeline: str = "") -> dict:
     ]
     tickets.sort(key=lambda t: SKILLS.index(t.skill))
     unbuilt = [t for t in tickets if not any(p.open or p.merged for p in state.pulls_for(t.number))]
-    reasons = {t.number: not_ready(state, t, check_room=False) for t in unbuilt}
-    result = {"pipeline": pipeline, "part": None, "next": None, "then": [], "waiting_for": []}
+    reasons = {t.number: not_ready(state, t) for t in unbuilt}
+    result = {
+        "pipeline": pipeline,
+        "changes_requested": change_requests(state, pipeline),  # make these first
+        "part": None,
+        "next": None,
+        "then": [],
+        "waiting_for": [],
+    }
     for part, skills in PARTS.items():
         todo = [t for t in unbuilt if t.skill in skills]
         if ready := [t for t in todo if not reasons[t.number]]:
@@ -381,30 +382,6 @@ def next_part(state: State, pipeline: str = "") -> dict:
         result["waiting_for"] = [] if built else ["a ticket to build"]
         result["finished"] = built
     return result
-
-
-def schedule_problems(state: State) -> list[dict]:
-    """Schedules that stopped or failed, and the ticket for each, if one is open already."""
-    problems = []
-    for schedule in state.schedules:
-        name = schedule.pipeline
-        # disabled_manually is the owner's own choice.
-        if schedule.state == "disabled_inactivity":
-            title = f"[Human] Turn the {name} schedule back on"
-            fix = f"gh workflow enable schedule-{name}.yml"
-        elif schedule.state == "active" and schedule.last_result in (
-            "failure",
-            "timed_out",
-            "startup_failure",
-        ):
-            title = f"[Human] Look into the failed {name} run"
-            fix = f"gh run view {schedule.last_run} --log-failed"
-        else:
-            continue
-        existing = [t for t in open_tickets(state) if (t.author, t.title) == (state.owner, title)]
-        number = existing[0].number if existing else None
-        problems.append({"title": title, "fix": fix, "ticket": number})
-    return problems
 
 
 # Reading GitHub. Uses REST only, because cloud sessions refuse GraphQL, which `gh pr` needs.
@@ -490,10 +467,6 @@ def load(pipeline: str = "", get: Callable[[str], str] = gh, now: datetime | Non
             labels={label["name"] for label in row["labels"]},
             body=(row["body"] or "").replace("\r", ""),
         )
-        if ticket.open and trusted(state, ticket) and turned_down(state, ticket):
-            for comment in by_owner(f"/issues/{ticket.number}/comments"):
-                if comment["body"].startswith(ROBOT):
-                    ticket.asked_about |= {int(n) for n in re.findall(r"#(\d+)", comment["body"])}
         state.tickets.append(ticket)
 
     used = {pull.branch for pull in state.pulls}
@@ -513,13 +486,6 @@ def load(pipeline: str = "", get: Callable[[str], str] = gh, now: datetime | Non
         except NotFound:
             pass
 
-    for workflow in pages("/actions/workflows", "workflows"):
-        match = re.fullmatch(r"\.github/workflows/schedule-(.+)\.yml", workflow["path"])
-        if match:
-            path = f"/actions/workflows/{workflow['id']}/runs?status=completed"
-            runs = json.loads(get(f"{path}&per_page=1"))["workflow_runs"]
-            last = (runs[0]["conclusion"], runs[0]["id"]) if runs else ("", None)
-            state.schedules.append(Schedule(match[1], workflow["state"], *last))
     return state
 
 

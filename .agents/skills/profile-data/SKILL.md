@@ -32,11 +32,4 @@ Read [`transform.md`](../../../standards/docs/transform.md#look-at-the-data-firs
 8. **Run `make unit-tests`,** then open the pull request with the `waiting-for-owner` label. List the smaller choices you
    made yourself.
 
-## A good question
-
-- **Good:** "41 titles say RETIRED, but only 12 have a termination date. How should retired policies be handled?" It has
-  evidence, and a wrong answer would mislead someone.
-- **Weak:** "Should a policy count once per category?" when any other answer would lose data. Decide it, and list it in the
-  pull request.
-
 End with the number of questions, and that the next step is `define-business-rules`, with the owner.

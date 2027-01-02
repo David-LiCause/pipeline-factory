@@ -9,6 +9,7 @@ import helpers
 import pytest
 import yaml
 
+from shared.run import STEPS
 from shared.settings import ROOT
 
 WORKFLOWS = {
@@ -16,8 +17,15 @@ WORKFLOWS = {
     for file in sorted((ROOT / ".github/workflows").glob("*.yml"))
 }
 GATE = "pr-manual-approval-gate.yml"
+CHECKS = {  # each job in unit-tests.yml, and the part of `make unit-tests` that it runs
+    "Lint": "lint",
+    "Unit tests": "pytest",
+    "Conformance tests": "conformance-tests",
+    "dbt checks": "dbt-checks",
+}
+PARTS_OF_CHECKS = {"ruff-check", "ruff-format", "dbt-parse", "sql-style"}
 # standards/docs/testing.md says why these have no partner.
-ONLY_COMMANDS = {"lint", "pytest", "dbt-checks", "conformance-tests", "metrics", "compare"}
+ONLY_COMMANDS = {*CHECKS.values(), *PARTS_OF_CHECKS, "metrics", "compare"}
 ONLY_WORKFLOWS = {"pr-checks", "pr-manual-approval-gate"}
 
 
@@ -53,6 +61,23 @@ def test_commands_and_workflows_have_the_same_names():
     assert targets - ONLY_COMMANDS == workflows - ONLY_WORKFLOWS
 
 
+def test_integration_tests_can_run_each_step_in_dev():
+    workflow = WORKFLOWS["integration-tests.yml"]
+    choice = workflow["on"]["workflow_dispatch"]["inputs"]["step"]
+    assert (choice["type"], choice["default"]) == ("choice", "pipeline")
+    assert choice["options"] == ["pipeline", *STEPS] == list(workflow["jobs"])
+    for step, job in workflow["jobs"].items():
+        assert job["if"] == f"inputs.step == '{step}'"
+        assert job["uses"] == f"./.github/workflows/run-{step}.yml"
+        assert job["with"]["env"] == "dev"
+        accepted = WORKFLOWS[f"run-{step}.yml"]["on"]["workflow_call"]
+        assert set(job["with"]) == set(accepted["inputs"])
+        assert set(job["secrets"]) == set(accepted["secrets"])
+        for name, secret in accepted["secrets"].items():
+            if secret["required"] == "false":  # a login that only one pipeline uses
+                assert job["secrets"][name].startswith("${{ inputs.name == '")
+
+
 def test_only_the_gate_runs_from_main_on_a_pull_request():
     triggers = {name: workflow["on"] for name, workflow in WORKFLOWS.items()}
     assert [name for name, on in triggers.items() if "pull_request_target" in on] == [GATE]
@@ -71,7 +96,19 @@ def test_the_checks_that_the_ruleset_requires_keep_their_names():
     gate, checks = WORKFLOWS[GATE]["jobs"], WORKFLOWS["pr-checks.yml"]["jobs"]
     assert [job["name"] for job in gate.values()] == ["Protected paths", "Manual approval"]
     assert [job["name"] for job in checks.values()] == ["Checks"]
-    assert [job["name"] for job in WORKFLOWS["unit-tests.yml"]["jobs"].values()] == ["Unit tests"]
+    assert [job["name"] for job in WORKFLOWS["unit-tests.yml"]["jobs"].values()] == list(CHECKS)
+
+
+def test_pull_requests_run_every_part_of_unit_tests():
+    makefile = (ROOT / "Makefile").read_text()
+    parts = re.search(r"^unit-tests: ([a-z -]+?) *(?:##|$)", makefile, re.M)[1].split()
+    assert sorted(parts) == sorted(CHECKS.values())
+    for job in WORKFLOWS["unit-tests.yml"]["jobs"].values():
+        commands = [step["run"] for step in job["steps"] if "run" in step]
+        part = CHECKS[job["name"]]
+        assert commands in ([f"make {part}"], [f"make -k {part}"])
+        # A skipped job counts as passed, and so does one that may fail.
+        assert not {"if", "continue-on-error"} & {*job, *(key for s in job["steps"] for key in s)}
 
 
 @pytest.mark.parametrize(
@@ -146,6 +183,18 @@ def test_the_agent_settings_only_refuse():
         "git push origin HEAD:main",
         "git push origin HEAD:refs/heads/main",
         "gh api -X PATCH repos/{owner}/{repo}/git/refs/heads/main -f sha=abc",
+        "gh repo edit --visibility public",
+        "gh repo delete --yes",
+        "gh api repos/{owner}/{repo}/rulesets --input ruleset.json",
+        "gh api -X DELETE repos/{owner}/{repo}/rulesets/1",
+        "gh api repos/{owner}/{repo}/rulesets/1 --method PUT -f enforcement=disabled",
+        "gh api --method=PUT repos/{owner}/{repo}/environments/prd --input prd.json",
+        "gh api repos/{owner}/{repo}/environments/prd -X PUT -F can_admins_bypass=true",
+        "gh api -f name=x repos/{owner}/{repo}/environments/prd/deployment-branch-policies",
+        "gh api -X DELETE repos/{owner}/{repo}/branches/main/protection",
+        "gh api repos/{owner}/{repo}/branches/main/protection/enforce_admins -XPOST",
+        "gh api -X PUT repos/{owner}/{repo}/actions/permissions -F enabled=true",
+        "gh api repos/{owner}/{repo}/actions/permissions/workflow --method PUT --input p.json",
     ],
 )
 def test_agents_are_refused_what_only_the_owner_does(command):
@@ -160,6 +209,11 @@ def test_agents_are_refused_what_only_the_owner_does(command):
         "gh api repos/{owner}/{repo}/pulls -f head=claude/x -f base=main -F body=@pr.md",
         "gh api repos/{owner}/{repo}/pulls/12/comments/3/replies -f body=Done",
         "gh api repos/{owner}/{repo}/issues/12/labels -f labels[]=blocked",
+        "gh api repos/{owner}/{repo}/issues/12/comments -f body='The prd/dev environments differ'",
+        "gh api repos/owner/pipeline-factory/rulesets --jq '.[].name'",
+        "gh api --paginate repos/{owner}/{repo}/environments",
+        "gh api repos/{owner}/{repo}/branches/main/protection",
+        "gh api repos/{owner}/{repo}/actions/permissions/workflow",
         "gh workflow list --all",
         "gh run view 1 --log-failed",
     ],

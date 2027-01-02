@@ -2,7 +2,7 @@
 
 | | What it runs | When |
 | --- | --- | --- |
-| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request |
+| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request, as four checks |
 | **Dev runs** | `make integration-tests name=<pipeline>`: the real pipeline, in dev | Before merging a change to a pipeline's ingest, transform or export, or to `shared/` |
 | **Data checks** | Row counts, type changes, dbt's tests, source freshness | Part of each step, so every run, in dev and prd |
 
@@ -16,7 +16,7 @@ dev unless told otherwise, and only GitHub Actions on `main` can use prd.
 
 | Command | What it does |
 | --- | --- |
-| `make unit-tests` | `lint`, `pytest`, `dbt-checks` and `conformance-tests`. Each also works alone |
+| `make unit-tests` | `lint`, `pytest`, `dbt-checks` and `conformance-tests`. Each also works alone, and is its own check on a pull request. `-k` shows every failure, not only the first |
 | `make run-ingest name=<pipeline>` | Loads the source tables. `limit=3` loads 3 pages into a local file instead |
 | `make run-transform name=<pipeline>` | Builds and tests the dbt models |
 | `make run-export name=<pipeline>` | Sends the marts somewhere else |
@@ -34,7 +34,8 @@ gate and the schedules have no command, because they only make sense in GitHub.
 
 - **Run it twice** (`twice=1`) if the pipeline is new or its loading changed, to check that nothing is duplicated.
 - **Run them from a laptop or a Claude Code session.** Google Cloud only accepts GitHub logins from `main`, so
-  `integration-tests.yml` can't test a branch.
+  `integration-tests.yml` can't test a branch. It tests merged code in dev: the whole pipeline, or one step with
+  `-f step=ingest`, `transform` or `export`.
 - **One branch at a time per pipeline.** They all share its dev dataset.
 - **All queries share about 30 GiB a day.** If a limit refuses a query, stop and say so. Don't retry or split it up.
 
