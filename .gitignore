@@ -12,6 +12,11 @@ pipelines/*/transform/dbt_packages/
 pipelines/*/transform/.user.yml
 shared/transform/.user.yml
 
+# Node (apps/web)
+node_modules/
+dist/
+*.tsbuildinfo
+
 .claude/worktrees/
 .claude/settings.local.json
 

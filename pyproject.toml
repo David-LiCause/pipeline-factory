@@ -11,6 +11,11 @@ dependencies = [
 ]
 
 [dependency-groups]
+app = [
+    "fastapi>=0.170.9",
+    "httpx2>=2.18.4",
+    "uvicorn>=0.58.0",
+]
 dev = [
     "dlt[duckdb]>=1.34.0",
     "marimo>=0.26.1",
@@ -21,9 +26,13 @@ dev = [
     "sqlfluff>=4.6.1",
 ]
 
+[tool.uv]
+# What plain `uv run` and `uv sync` install. The web app is hosted with only the app group.
+default-groups = ["dev", "app"]
+
 [tool.pytest.ini_options]
-pythonpath = ["."]
-testpaths = ["shared", "pipelines", ".agents/skills"]
+pythonpath = [".", "apps/api/src"]
+testpaths = ["shared", "pipelines", "apps/api/tests", ".agents/skills"]
 norecursedirs = ["dbt_packages", "target", ".*"]
 
 [tool.coverage.run]

@@ -25,7 +25,7 @@ CHECKS = {  # each job in unit-tests.yml, and the part of `make unit-tests` that
 }
 PARTS_OF_CHECKS = {"ruff-check", "ruff-format", "dbt-parse", "sql-style"}
 # standards/docs/testing.md says why these have no partner.
-ONLY_COMMANDS = {*CHECKS.values(), *PARTS_OF_CHECKS, "metrics", "compare"}
+ONLY_COMMANDS = {*CHECKS.values(), *PARTS_OF_CHECKS, "metrics", "compare", "app"}
 ONLY_WORKFLOWS = {"pr-checks", "pr-manual-approval-gate"}
 # How a login that only one pipeline uses is passed on. An export's can also go to a tested branch.
 ONE_PIPELINE = ("${{ inputs.name == '", "${{ (inputs.name == '")
