@@ -35,13 +35,17 @@ folder and its datasets.
   ingest/
     raw/<load date>/                  original files, never edited
     src/<dataset>/src__<table>/       files dlt loads into BigQuery
-  transform/<layer>/<model>/          only for a step that creates files, such as parsing PDFs
+  transform/<layer>/                  only for a step that creates files, such as parsing PDFs
+    <model group>/                    optional, as in BigQuery
+      <model>/                        files the step creates
   export/<export name>/               finished files
 ```
 
 - **One bucket, with folders.** Never add a bucket for a pipeline.
 - **`src/` doesn't always match its table.** If a pipeline only loads changes, the files hold the changes and the table
   holds everything.
+- **dlt adds its own files and `_dlt` folders,** next to the table folders in `ingest/src/<dataset>/` and next to the
+  finished files in `export/`. Leave them there.
 
 ## No Terraform change for a pipeline
 
