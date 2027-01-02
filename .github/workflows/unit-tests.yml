@@ -14,8 +14,8 @@ env:
   UV_LOCKED: "1" # fail if uv.lock is out of date, rather than updating it
 
 # Pull requests require these jobs by name, as "Checks / Lint", "Checks / Unit tests",
-# "Checks / Conformance tests" and "Checks / dbt checks". Renaming one, or the job in pr-checks.yml,
-# blocks every pull request until the ruleset on main is updated too.
+# "Checks / Conformance tests", "Checks / dbt checks" and "Checks / Web app". Renaming one, or the
+# job in pr-checks.yml, blocks every pull request until the ruleset on main is updated too.
 jobs:
   lint:
     name: Lint
@@ -60,3 +60,16 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: make -k dbt-checks # -k reports every failure, not only the first
+
+  web:
+    name: Web app
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1 # Vercel builds the app with Node.js 26 too
+      - run: make web-checks

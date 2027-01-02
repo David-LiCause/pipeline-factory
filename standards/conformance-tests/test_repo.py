@@ -22,6 +22,7 @@ CHECKS = {  # each job in unit-tests.yml, and the part of `make unit-tests` that
     "Unit tests": "pytest",
     "Conformance tests": "conformance-tests",
     "dbt checks": "dbt-checks",
+    "Web app": "web-checks",
 }
 PARTS_OF_CHECKS = {"ruff-check", "ruff-format", "dbt-parse", "sql-style"}
 # standards/docs/testing.md says why these have no partner.
