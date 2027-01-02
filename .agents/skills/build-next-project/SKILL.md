@@ -43,7 +43,7 @@ Give it only this, filled in. It reads everything else itself:
 Run the build-next-issue skill once, for <pipeline> only: <ticket #N, or the changes requested on pull request #N>.
 In its step 1, add `--project <pipeline>` to the command. If that gives different work, stop and say so.
 Nobody can answer questions, so follow "When nobody is there to answer" in standards/docs/process.md.
-Wait for dev runs and checks to finish before you end. Don't start another ticket or subtask.
+Wait for dev runs and checks to finish before you end, except the two checks that wait for the owner. Don't start another ticket or subtask.
 End with the skill's report, and the pull request's number and status (🟢, 🟡 or 🔴).
 ```
 
