@@ -39,7 +39,8 @@ If `next` is empty, go to step 4. Otherwise, use the `branch` and `base` it give
 3. **Open the pull request** from its [template](../../../.github/pull_request_template.md), with that `base`, and wait for the
    checks. If one still fails after a real effort, or a dev run does, leave it at 🔴 and say what's wrong.
 
-The `Manual approval` check waits for the owner, so never try to fix it.
+The `Human approval to merge to main` and `Human review of protected files` checks wait for the owner, so never wait for
+them, try to fix them or approve them.
 
 ## 4. Report
 

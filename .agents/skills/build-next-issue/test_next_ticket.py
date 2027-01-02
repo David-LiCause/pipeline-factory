@@ -36,7 +36,7 @@ PASSED = {
     "Checks / Unit tests": "success",
     "Checks / Conformance tests": "success",
     "Checks / dbt checks": "success",
-    "Protected paths": "success",
+    "Detect protected files": "success",
 }
 
 
@@ -166,10 +166,10 @@ def test_the_templates_own_comments_are_not_answers():
             [pull(15, 13, checks=PASSED | {"Checks / Unit tests": "running"})],
             ["#15's checks haven't passed"],
         ),
-        # This one waits for the owner, so it doesn't count.
+        # These wait for the owner, so they don't count.
         (
             "#13 built",
-            [pull(15, 13, checks=PASSED | {"Manual approval": "running"})],
+            [pull(15, 13, checks=PASSED | dict.fromkeys(nt.OWNERS_CHECKS, "running"))],
             [],
         ),
         ("#12 merged, #14 closed", [ticket(14, open=False)], ["#12 isn't merged"]),
@@ -451,7 +451,8 @@ def test_what_github_says_is_read_correctly():
         "/commits/sha15/check-runs": {
             "check_runs": [
                 {"name": "Checks / Unit tests", "conclusion": "success"},
-                {"name": "Manual approval", "conclusion": None},
+                {"name": "Human approval to merge to main", "conclusion": None},
+                {"name": "Human review of protected files", "conclusion": None},
             ]
         },
         "/issues/15/comments": [

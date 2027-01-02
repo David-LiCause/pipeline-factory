@@ -1,8 +1,11 @@
-# Pull requests that change a protected path wait for the owner's approval.
+# Every pull request to main waits for the owner's approval, and those that change a protected path
+# wait for a second one.
 #
-# "Manual approval" uses the `standards-review` environment, whose required reviewer must approve
-# before the job runs. Without that reviewer, the environment would approve everything. When no
-# protected path changed, the job is skipped, which counts as passing.
+# "Human approval to merge to main" always runs. It uses the `merge-approval` environment.
+# "Human review of protected files" uses the `standards-review` environment. When no protected path
+# changed, the job is skipped, which counts as passing.
+# Each environment's required reviewer must approve before its job runs. Without that reviewer, the
+# environment would approve everything.
 #
 # pull_request_target runs this file from main, not from the pull request, so a pull request can't
 # edit its own gate. It also means Google Cloud would accept this workflow's login, so never give it
@@ -25,10 +28,20 @@ concurrency:
   group: pr-manual-approval-gate-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
-# The ruleset on main requires these two job names. Renaming one means updating it too.
+# The ruleset on main requires these three job names. Renaming one means updating it too.
 jobs:
+  # Never add `if` or `needs` here: either could skip the job, and a skipped job counts as passing.
+  merge:
+    name: Human approval to merge to main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: merge-approval
+    permissions: {}
+    steps:
+      - run: echo "Merge approved."
+
   detect:
-    name: Protected paths
+    name: Detect protected files
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -58,7 +71,7 @@ jobs:
           fi
 
   approve:
-    name: Manual approval
+    name: Human review of protected files
     needs: detect
     if: needs.detect.outputs.protected == 'true'
     runs-on: ubuntu-latest

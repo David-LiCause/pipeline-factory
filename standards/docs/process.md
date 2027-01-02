@@ -4,7 +4,7 @@ The README is the spec: the owner approves it, and AI makes the code match it.
 
 Each step is a skill in `.agents/skills/`, and ends in a pull request:
 
-| # | Skill | Started by | Its pull request has | Status after merging | Needs approval |
+| # | Skill | Started by | Its pull request has | Status after merging | Changes protected files |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `define-intent` | Owner | A README with Intent and Data ingest | `building` | Yes, README |
 | 2 | `build-ingest` | Ticket | `ingest/` and its tests | `building` | No |
@@ -134,7 +134,7 @@ together.
 | Trusted | The owner opened it, and it has the `ai-task` label |
 | Not waiting | It isn't labeled `blocked`, `waiting-for-owner` or `human-task` |
 | Safe to run alone | Its skill is `build-ingest`, `profile-data`, `build-transform` or `build-export` |
-| Its needs are met | See [Tickets](#tickets). For `built`, the pull request can't be a draft or 🔴, and its checks have passed |
+| Its needs are met | See [Tickets](#tickets). For `built`, the pull request can't be a draft or 🔴, and its checks have passed, except the two that [wait for the owner](#protected-paths) |
 | README is approved | On `main`, it has the section the skill builds from, and no open questions |
 | Its pipeline is free | No claim less than 24 hours old, and no open pull request except the one it [may follow](#tickets) |
 | Not built already | It has no open or merged pull request |
@@ -172,7 +172,7 @@ says `"keep": false`, don't start.
 
 1. **Merge the base in,** if it's behind. Never rebase or force-push.
 2. **Make the changes,** rerun what they affect, and update the description.
-3. **Run `make unit-tests`,** push and wait for the checks.
+3. **Run `make unit-tests`,** push and wait for the checks, except the two that [wait for the owner](#protected-paths).
 4. **Answer each comment last,** saying what you did, because an answer frees the pipeline for other work. If one can't be
    done, or needs a decision, say why.
 
@@ -235,7 +235,8 @@ and `GCP_SERVICE_ACCOUNT` secrets again.
 
 ## Protected paths
 
-A PR that changes one of these waits for the owner's approval. A path is protected if it defines the rules or affects
+Every PR to `main` waits for the owner's approval, in the `Human approval to merge to main` check. One that changes a
+protected path also waits in `Human review of protected files`. A path is protected if it defines the rules or affects
 every pipeline. The pattern is in `.github/workflows/pr-manual-approval-gate.yml`, so change both together.
 
 | Protected | Why |
