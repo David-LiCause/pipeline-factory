@@ -2,6 +2,7 @@
 
 Turns `src__` tables into `mrt__` tables with dbt. Start with `--add transform`.
 [`cms_medicare_ncd`](../../pipelines/cms_medicare_ncd/transform) is the example to copy from.
+Write models in SQL, the default. Python models aren't set up yet: see [the plan](../../docs/python-models.md).
 
 ## One project per pipeline
 
