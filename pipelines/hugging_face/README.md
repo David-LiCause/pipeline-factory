@@ -7,8 +7,8 @@ status: building
 ## Intent
 
 **Purpose:** collect every public model, dataset and Space (hosted demo app) on Hugging Face, with its engagement, to
-find gaps in the market for healthcare AI. It adds a first healthcare label and problem area from each asset's tags (T1). A
-separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
+find gaps in the market for healthcare AI. It adds a first healthcare label and problem area from each asset's tags
+(T1). A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
 
 **Sources:**
 - hub-stats, a public copy of the whole Hugging Face catalog: names, tags, dates, downloads and likes, updated daily
@@ -30,7 +30,8 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 **Business rules** (apply to every table):
 - Load every asset, not only healthcare or active ones
 - Reload everything each run, except the history
-- If any table is too short, stop and keep the old data
+- Stop, and keep the old data, if models, datasets, Spaces or Space links have more than 10% fewer rows than the table
+  they replace
 
 **Limits of the source:**
 - Downloads count the last 30 days, and aren't unique users. Spaces have none
@@ -46,7 +47,7 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 - **Downstream:** mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the model's page
-  - Stop if there are fewer than 3,000,000
+  - On a first run, stop if there are fewer than 3,000,000 (M1)
 
 ### src__datasets
 - **Grain:** one row per dataset
@@ -54,7 +55,7 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 - **Downstream:** mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the dataset's page
-  - Stop if there are fewer than 1,100,000
+  - On a first run, stop if there are fewer than 1,100,000 (M1)
 
 ### src__spaces
 - **Grain:** one row per Space
@@ -62,14 +63,14 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 - **Downstream:** mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the Space's page
-  - Stop if there are fewer than 1,400,000
+  - On a first run, stop if there are fewer than 1,400,000 (M1)
 
 ### src__space_links
 - **Grain:** one row per Space and each model or dataset it uses
 - **Upstream:** Hugging Face spaces API
 - **Downstream:** mrt__assets
 - **Business rules:**
-  - Stop if it's empty
+  - On a first run, stop if it's empty (M1)
 
 ### src__engagement_history
 - **Grain:** one row per asset and catalog date
@@ -95,7 +96,7 @@ Turns the source tables into one table of the assets people use, and one of how 
 - **Upstream:** src__models, src__datasets, src__spaces, src__space_links
 - **Downstream:** mrt__asset_history, assets export
 - **Business rules:**
-  - Keep one row for a model that the catalog lists twice: the one with the higher trending score (D1)
+  - Keep one row for a model that the catalog lists twice: the one with the higher trending score
   - Keep likes, downloads, all-time downloads and trending score as separate numbers, with no combined score
   - Count the Spaces that use each model or dataset, including Spaces below the threshold
   - Mark an asset as suspect if it has 10,000 or more downloads in the last 30 days, and 1 like or none
@@ -136,19 +137,16 @@ Sends both tables to CSV files in Cloud Storage, for the LangGraph workflow to l
 
 ## Open questions
 
-Counts are from the catalog of January 1, 2027. `notebooks/hugging_face/profile.py` has the evidence for M1 and D1.
+Counts are from the catalog of January 1, 2027.
 
 - **T1. Which tags are about healthcare, and which problem area does each one map to?**
   - **Found:** the owner wants this mapping in the SQL, as a column and not a filter, and may add other fields to it.
     Tags are mostly free text from publishers, not a fixed list: the 9,876 included Spaces have 1,911 different ones,
     and 1,175 of those are used once. Only 1,391 of these Spaces have a tag beyond the platform's own. A rough word
-    match finds 24 healthcare Spaces by tag, and 125 by name, title or short description. The tags of the included models and
-    datasets aren't checked yet
+    match finds 24 healthcare Spaces by tag, and 125 by name, title or short description. The tags of the included models
+    and datasets aren't checked yet
   - **Suggested:** to be decided, once every included asset's tags are listed
-- **M1. Are the row minimums right?**
-  - **Found:** there are 3,384,503 models, 1,216,303 datasets and 1,591,657 Spaces, 11 to 14% above their minimums.
-    Space links only have to be non-empty, so a run that got one page of about 990,000 links would replace them all
-  - **Suggested:** keep the three minimums, and require 800,000 Space links
-- **D1. What about the 13 models the catalog lists twice?**
-  - **Found:** the two rows of each differ only in trending score
-  - **Suggested:** keep the raw rows, and one row in the mart, with the higher score
+- **M1. What should a first run check, with no earlier table to compare with?**
+  - **Found:** the owner chose to compare each run with the last one. The first prd run has no last one, and a partial
+    load there would become the baseline
+  - **Suggested:** on a first run only, use the fixed minimums the ingest step has today
