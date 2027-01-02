@@ -31,11 +31,8 @@ It succeeds when the maintainer can quickly check what the factory has built, an
 ## Capabilities and Constraints
 
 **Built**
-- **Main page:** one scrolling page with an overview (description, human review scope and how it works), then a card for each pipeline. It is the landing page.
+- **Main page:** one scrolling page with an overview (description, animated factory, human review scope and how it works), then a card for each pipeline. It is the landing page.
 - **Pipeline pages:** purpose, status, schedule and a link to GitHub, then four tabs: README, Data flow, Cost metrics and Test coverage. The run buttons on the last two only work locally.
-
-**Planned, not built**
-- An animated graphic of the factory on the main page.
 
 **Constraints**
 - The app never starts a prd run, changes a schedule or shows a pipeline's data.

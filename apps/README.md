@@ -95,8 +95,3 @@ Only the owner does this, once `vercel.json` is on `main`.
    in that login's password. In Vercel, open **Settings > Environment Variables** and add it as `METRICS_DATABASE_URL`, for
    **Production** only, marked **Sensitive**. Then redeploy from **Deployments**, because a change only reaches new ones.
    Without it, the two results tabs say that the app isn't connected, as they do in previews.
-
-## Not built yet
-
-- **Animated factory:** `FactoryGraphic.tsx` and `factoryScene.ts` still draw Workflow Factory's process, so they aren't on
-  the main page.

@@ -175,9 +175,9 @@
 @media screen and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) and (animation-range: entry 0px entry 10px) {
     /* The review scope graphic builds up in order: each part starts --i beats after the graphic's top
-       edge enters the window, as a share of the window's height. It is near the top of the page, so
-       the beats are short and start early: on most windows it is already complete when the page
-       opens, and it is never left half built in view. */
+       edge enters the window, as a share of the window's height. It sits below the factory,
+       so on most windows it builds as the reader scrolls to it. The beats are short and start early,
+       so it is complete soon after it enters. */
     .scroll-scope {
       view-timeline: --scope block;
     }
