@@ -6,6 +6,8 @@ import dlt
 import psycopg2
 from dlt.destinations.impl.postgres.configuration import PostgresCredentials
 
+from shared.encryption import ssl_options
+
 MAX_DATABASE_BYTES = 400 * 1024**2  # Supabase's free plan stops at 500 MB
 
 
@@ -15,7 +17,11 @@ def supabase_credentials(url: str) -> PostgresCredentials:
     try:
         credentials = PostgresCredentials(url)
         # Encryption is optional by default, which could send the password in the clear.
-        credentials.query = {"sslmode": "require", **(credentials.query or {})}
+        credentials.query = {
+            "sslmode": "require",
+            **(credentials.query or {}),
+            **ssl_options(credentials.host),
+        }
         psycopg2.connect(credentials.to_native_representation()).close()
     except Exception as error:
         problem = type(error).__name__

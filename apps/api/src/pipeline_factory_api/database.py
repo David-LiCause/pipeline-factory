@@ -11,6 +11,8 @@ import sqlite3
 from contextlib import closing
 from typing import Any
 
+from shared.encryption import ssl_options
+
 URL_VAR = "METRICS_DATABASE_URL"
 CONNECT_SECONDS = 4  # for each address the host has
 QUERY_SECONDS = 4
@@ -46,6 +48,7 @@ def read_postgres(url: str, queries: dict[str, str], params: dict[str, Any]) -> 
     options = parse_dsn(url)
     if options.get("sslmode") not in ENCRYPTED:  # it's optional by default
         options["sslmode"] = "require"
+    options |= ssl_options(options.get("host"))
     options |= {"connect_timeout": CONNECT_SECONDS, "cursor_factory": RealDictCursor}
     # Supabase's transaction pooler can give each transaction another connection. So use only one,
     # and set nothing outside it. psycopg2 never uses prepared statements, which would also break.

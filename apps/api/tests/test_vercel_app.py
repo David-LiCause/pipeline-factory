@@ -72,6 +72,7 @@ def test_it_shows_the_same_as_the_full_repo(tmp_path, results):
     files = kept_files()
     assert ENTRY_FILE in files
     assert "shared/run.py" not in files
+    assert "shared/supabase-ca.crt" in files  # without it, the API can't connect to Supabase
     for file in files:
         copy = tmp_path / "repo" / file
         copy.parent.mkdir(parents=True, exist_ok=True)

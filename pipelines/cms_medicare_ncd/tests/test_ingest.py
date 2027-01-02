@@ -3,9 +3,10 @@ import zipfile
 from datetime import date, datetime
 
 import pytest
+import requests
 
 from pipelines.cms_medicare_ncd.ingest import pipeline as cms
-from shared.ingest import raw_files
+from shared.ingest import downloads, raw_files
 from shared.settings import Run
 
 HTML = '<p>Covered, with "limits"</p>\n<ul>\r\n<li>One</li></ul>'
@@ -119,3 +120,27 @@ def test_warns_when_cms_has_published_nothing_for_90_days(
     cms_run()
     cms_run()  # only an unchanged download can be out of date
     assert ("Warning: CMS last updated a policy on 2026-02-01" in capsys.readouterr().out) == warns
+
+
+def test_it_reads_the_download_in_parts_up_to_the_limit(monkeypatch):
+    def send(adapter, request, **options):
+        assert options["stream"]
+        response = requests.Response()
+        response.request, response.url, response.status_code = request, request.url, 200
+        response.raw = io.BytesIO(b"x" * 100)
+        return response
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
+    assert cms.download() == b"x" * 100
+    monkeypatch.setattr(cms, "MAX_BYTES", 99)
+    with pytest.raises(downloads.TooLarge, match="downloading https://downloads.cms.gov/.*ncd.zip"):
+        cms.download()
+
+
+def test_csvs_over_the_limit_once_unpacked_keep_the_old_rows(cms_run, monkeypatch):
+    query = cms_run()
+    monkeypatch.setattr(cms, "MAX_BYTES", len(make_download(CSVS)))
+    extra = CSVS | {"ncd_extra": "x" * 1_000}  # too large, though no larger than a real text
+    with pytest.raises(downloads.TooLarge, match="unpacking"):
+        cms_run(extra)
+    assert query("select count(*) from src__ncd_trkg") == [(2,)]

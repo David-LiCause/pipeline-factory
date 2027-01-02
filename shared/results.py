@@ -19,6 +19,7 @@ import psycopg2
 from psycopg2.extensions import parse_dsn
 
 from shared.clients import bigquery
+from shared.encryption import ssl_options
 from shared.settings import ROOT, Run
 
 LOGIN = "METRICS_WRITE_DATABASE_URL"
@@ -140,6 +141,7 @@ def save(login: str, run: dict, coverage: dict | None = None) -> None:
 def write(login: str, run: dict, coverage: dict | None) -> None:
     # Encryption is optional by default, which could send the password in the clear.
     options = {"sslmode": "require", "connect_timeout": CONNECT_LIMIT, **parse_dsn(login)}
+    options |= ssl_options(options.get("host"))
     with closing(psycopg2.connect(**options)) as connection:
         with connection, connection.cursor() as cursor:  # both rows are saved, or neither
             cursor.execute(upsert("runs", "id", run), run)

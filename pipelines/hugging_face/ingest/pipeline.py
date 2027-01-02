@@ -26,7 +26,7 @@ from dlt.common import json
 from dlt.extract import DltResource
 from dlt.sources.helpers import requests
 
-from shared.ingest import raw_files, runner
+from shared.ingest import downloads, raw_files, runner
 from shared.settings import Run
 
 NAME = "hugging_face"
@@ -74,10 +74,10 @@ class Copy:
 Downloads = dict[tuple[str, Copy], Path]  # the files on this machine, by type of asset and copy
 
 
-def headers() -> dict[str, str]:
-    """A token is optional. It only raises the API's rate limit."""
+def headers(url: str) -> dict[str, str]:
+    """A token is optional. It only raises the API's rate limit, and only Hugging Face gets it."""
     token = os.environ.get("HF_TOKEN")
-    return {"Authorization": f"Bearer {token}"} if token else {}
+    return {"Authorization": f"Bearer {token}"} if token and url.startswith(f"{HUB}/") else {}
 
 
 def wait_for_quota(response_headers) -> None:
@@ -93,10 +93,11 @@ def today() -> date:
 
 def copies_at(revision: str) -> dict[str, Copy]:
     """The version of each file that a commit has, keyed by type of asset."""
+    url = f"{API}/datasets/{REPO}/paths-info/{revision}"
     response = requests.post(
-        f"{API}/datasets/{REPO}/paths-info/{revision}",
+        url,
         json={"paths": list(FILES.values()), "expand": True},
-        headers=headers(),
+        headers=headers(url),
     )
     wait_for_quota(response.headers)
     commits = {info["path"]: info["lastCommit"] for info in response.json()}
@@ -119,7 +120,7 @@ def list_commits() -> list[tuple[date, str]]:
     url = f"{API}/datasets/{REPO}/commits/main?limit=1000"
     commits = []
     while url:
-        response = requests.get(url, headers=headers())
+        response = requests.get(url, headers=headers(url))
         commits += [(date.fromisoformat(c["date"][:10]), c["id"]) for c in response.json()]
         url = response.links.get("next", {}).get("url")
         wait_for_quota(response.headers)
@@ -159,9 +160,8 @@ def file_url(asset: str, copy: Copy) -> str:
 
 
 def download(url: str, path: Path) -> None:
-    with requests.get(url, headers=headers(), stream=True) as response, path.open("wb") as file:
-        for chunk in response.iter_content(chunk_size=8 * 1024**2):
-            file.write(chunk)
+    with requests.get(url, headers=headers(url), stream=True) as response, path.open("wb") as file:
+        downloads.save(response, file, url)
 
 
 def open_remote(url: str) -> BinaryIO:
@@ -261,7 +261,7 @@ def space_links() -> Iterator[pa.Table]:
     }
     seen = 0
     while url:
-        response = requests.get(url, params=params, headers=headers())
+        response = requests.get(url, params=params, headers=headers(url))
         spaces = response.json()
         seen += len(spaces)
         rows = [

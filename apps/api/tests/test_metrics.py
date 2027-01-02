@@ -10,6 +10,8 @@ from pipeline_factory_api.database import URL_VAR
 from pipeline_factory_api.main import app
 from pipeline_factory_api.routes import metrics as route
 
+from shared.encryption import SUPABASE_CERTIFICATE
+
 client = TestClient(app)
 GITHUB_RUN = "https://github.com/o/r/actions/runs/"
 NAME = "cms_medicare_ncd"  # has an ingest and a transform, and no export
@@ -228,10 +230,16 @@ def test_a_slow_database_does_not_hold_up_the_page(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("given", "used"),
-    [("", "require"), ("?sslmode=disable", "require"), ("?sslmode=verify-full", "verify-full")],
+    ("host", "given", "used"),
+    [
+        ("host", "", "require"),
+        ("host", "?sslmode=disable", "require"),
+        ("host", "?sslmode=verify-full", "verify-full"),
+        ("a.pooler.supabase.com", "", "verify-full"),
+        ("a.pooler.supabase.com", "?sslmode=disable", "verify-full"),
+    ],
 )
-def test_the_connection_is_encrypted_read_only_and_short(monkeypatch, given, used):
+def test_the_connection_is_encrypted_read_only_and_short(monkeypatch, host, given, used):
     asked, settings = {}, {}
 
     class Stop(Exception):
@@ -250,8 +258,9 @@ def test_the_connection_is_encrypted_read_only_and_short(monkeypatch, given, use
         return Connection()
 
     monkeypatch.setattr(psycopg2, "connect", connect)
-    monkeypatch.setenv(URL_VAR, f"postgresql://u:p@host:6543/postgres{given}")
+    monkeypatch.setenv(URL_VAR, f"postgresql://u:p@{host}:6543/postgres{given}")
     get()
     assert (asked["sslmode"], asked["port"]) == (used, "6543")
+    assert asked.get("sslrootcert") == (str(SUPABASE_CERTIFICATE) if host != "host" else None)
     assert asked["connect_timeout"] <= 5
     assert settings == {"readonly": True, "closed": True}

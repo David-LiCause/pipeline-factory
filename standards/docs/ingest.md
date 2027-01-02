@@ -20,6 +20,8 @@ Loads a source into `src__` tables with dlt. Start with `--add ingest`.
 - **Load what the source gives.** Cleaning, renaming and types belong in `stg` models. If a value could be misread, such
   as "20.10" turning into 20.1, load the column as text.
 - **Set `via_gcs=True`** to load through the bucket. Replacing a table in one step depends on it.
+- **Download files with `downloads.save()`, and unpack ZIPs with `downloads.unzip()`.** Both stop at 5 GiB, before they
+  fill the machine. To allow more, pass a larger `max_bytes`.
 - **Save the original file** with `raw_files.save_raw()` if the source is a download. Don't for APIs.
 - **Don't trust a file's date** to tell whether the data changed. Compare the data itself.
 - **Make reruns safe.** A second run must not add duplicates.
@@ -31,7 +33,7 @@ Loads a source into `src__` tables with dlt. Start with `--add ingest`.
 | In `shared/` | In the pipeline |
 | --- | --- |
 | Names, the block on writing to prd, Google Cloud and Supabase logins | The source's address, paging, fields, keys and quirks |
-| The load and export runners, saving raw files | Its `MIN_ROWS` |
+| The load and export runners, saving raw files, the size limit on downloads | Its `MIN_ROWS`, and any size limit of its own |
 | Data checks that more than one pipeline uses, in `shared/checks.py` | Checks that only it uses |
 
 Move code to `shared/` once a second pipeline needs it, in its own pull request.
