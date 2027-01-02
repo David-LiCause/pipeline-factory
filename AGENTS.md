@@ -33,6 +33,7 @@ infrastructure/         Terraform. Only the owner changes it
 
 1. Install [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 22 or newer, then run `uv sync`. Cloud
    sessions need both too.
+   Then `brew install gitleaks` and `make install-hooks`, so that every commit is [scanned for secrets](#security).
 2. Copy `.env.example` to `.env` and fill it in.
 3. Run `gcloud auth application-default login`. Your Google account needs permission to act as the agent service account.
 4. Try it: `make run-pipeline name=cms_medicare_ncd` runs a whole pipeline in dev.
@@ -49,6 +50,7 @@ adds the login to each request, so the code only holds a placeholder. Supabase e
 ```sh
 uv sync                                                # once
 make unit-tests                                        # every check a pull request must pass
+make security                                          # the security part of it. Add -k to see every failure
 make run-pipeline name=<pipeline>                      # ingest, transform and export, in dev
 make run-ingest name=<pipeline> limit=3                # a small load into a local file, with no Google Cloud access
 make integration-tests name=<pipeline> twice=1         # run it in dev twice, to check for duplicates
@@ -61,6 +63,18 @@ uv run python standards/templates/new_pipeline.py <name> --add <readme|ingest|tr
 Use `uv` for everything Python: `uv run` to run it, and `uv add` or `uv remove` for packages.
 
 [`testing.md`](standards/docs/testing.md) has the rest. To explore data, run `/bigquery-notebook` in Claude Code.
+
+## Security
+
+`make security` runs ordinary scanners, with no AI: Ruff's security rules, zizmor for the GitHub workflows, gitleaks for
+secrets and, when a lock file changed, an audit of the packages. It's the `Checks / Security` check on a pull request.
+The repo's own rules are in `standards/conformance-tests/test_security.py`.
+
+**The secret scan also runs before each commit,** and stops it if it finds one. `make install-hooks` turns that on for a
+clone and its worktrees. Claude Code cloud sessions do it themselves when they start.
+
+**`Collaborators only`,** another check on each pull request, fails if people other than collaborators could open pull
+requests or issues, or comment. Only the owner can fix it, in GitHub's settings.
 
 ## Before you start
 
@@ -91,5 +105,7 @@ the standard for what you're changing:
 - **Never commit secrets,** `.env`, `*.tfvars`, Terraform state or data. Keep project IDs, bucket names and email
   addresses out of code, docs and logs.
 - **Never loosen a test or a limit to get a pass.** If a limit or a permission stops you, say so and stop.
+- **If a security check fails, fix the cause.** Never add an exception, change what it looks for, or skip it with
+  `--no-verify`. If you think it's a false alarm, leave it failing and tell the owner why.
 - **Never merge or approve a pull request yourself.**
 - **Keep instructions in `AGENTS.md`.** Don't add a `CLAUDE.md`, because Claude Code would then stop reading this file.

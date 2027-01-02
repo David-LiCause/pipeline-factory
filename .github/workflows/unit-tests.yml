@@ -14,8 +14,9 @@ env:
   UV_LOCKED: "1" # fail if uv.lock is out of date, rather than updating it
 
 # Pull requests require these jobs by name, as "Checks / Lint", "Checks / Unit tests",
-# "Checks / Conformance tests", "Checks / dbt checks" and "Checks / Web app". Renaming one, or the
-# job in pr-checks.yml, blocks every pull request until the ruleset on main is updated too.
+# "Checks / Conformance tests", "Checks / dbt checks", "Checks / Web app" and "Checks / Security".
+# Renaming one, or the job in pr-checks.yml, blocks every pull request until the ruleset on main is
+# updated too.
 jobs:
   lint:
     name: Lint
@@ -26,6 +27,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
       - run: make -k lint # -k reports every failure, not only the first
 
   unit:
@@ -37,6 +40,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
       - run: make pytest
 
   conformance:
@@ -48,6 +53,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
       - run: make conformance-tests
 
   dbt:
@@ -59,7 +66,24 @@ jobs:
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
       - run: make -k dbt-checks # -k reports every failure, not only the first
+
+  security:
+    name: Security
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # every commit, to scan them all and to compare the lock files with main
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: .github/hooks/install-gitleaks.sh
+      - run: make -k security # -k reports every failure, not only the first
 
   web:
     name: Web app

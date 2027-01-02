@@ -82,6 +82,8 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_LOGIN_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
       - run: make run-ingest
         env: # inputs go here, never in the command, so they can't run code
           name: ${{ inputs.name }}

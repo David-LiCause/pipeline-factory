@@ -94,6 +94,7 @@ jobs:
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
+          version: "0.13.9"
           enable-cache: ${{ inputs.branch == '' }} # prd runs read the cache, so a branch can't fill it
       - run: make run-export
         env: # inputs go here, never in the command, so they can't run code

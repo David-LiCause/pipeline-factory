@@ -13,7 +13,8 @@
 #   ignore=a,b leaves out more columns
 
 .PHONY: unit-tests lint ruff-check ruff-format pytest dbt-checks dbt-parse sql-style \
-	conformance-tests web-checks metrics save-metrics compare run-ingest run-transform run-export \
+	conformance-tests web-checks security python-security workflow-security package-audit \
+	secret-scan install-hooks metrics save-metrics compare run-ingest run-transform run-export \
 	run-pipeline integration-tests app
 
 # Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
@@ -24,7 +25,7 @@ run = uv run python -m shared.run $(1) "$${name:?Add name=<pipeline>}" --env $(2
 # Checks. None of them connect to Google Cloud. Add -k to see every failure, not only the first.
 # Each part of unit-tests is its own check on a pull request, so it has to work alone.
 
-unit-tests: lint pytest dbt-checks conformance-tests web-checks ## Every check a pull request must pass
+unit-tests: lint pytest dbt-checks conformance-tests web-checks security ## Every check a pull request must pass
 
 lint: ruff-check ruff-format ## Python style
 
@@ -58,6 +59,40 @@ conformance-tests: ## Whether every pipeline has the shape that standards/ asks 
 web-checks: ## Whether the web app installs, has the right types and builds. Needs Node.js
 	npm --prefix apps/web ci
 	npm --prefix apps/web run build
+
+# Security. Ordinary scanners that pass or fail: no AI, and no login needed. Exceptions go only in
+# pyproject.toml, .github/zizmor.yml and .gitleaks.toml: a comment in the code can't add one.
+
+security: python-security workflow-security package-audit secret-scan ## Scan for security problems. Add -k to see every failure
+
+python-security:
+	uv run ruff check . --config pyproject.toml --select S --ignore S603,S607 --ignore-noqa
+
+workflow-security:
+	uv run zizmor --offline --min-severity medium --no-progress --quiet .
+
+# Only when a lock file differs from main, so that a newly reported flaw doesn't block other work. On
+# main itself, when the last merge changed one.
+package-audit:
+	@base=$$(git merge-base origin/main HEAD); \
+	if [ "$$base" = "$$(git rev-parse HEAD)" ]; then base=HEAD^1; fi; \
+	if git diff --quiet "$$base" -- uv.lock apps/web/package-lock.json; then \
+		echo "No lock file changed, so there are no packages to audit."; exit 0; \
+	fi; \
+	failed=0; \
+	uv audit --frozen --preview-features audit-command || failed=1; \
+	npm --prefix apps/web audit --package-lock-only --audit-level=moderate || failed=1; \
+	exit $$failed
+
+# Every commit on this branch and before it. The pre-commit hook scans each new one before it's made.
+secret-scan:
+	@PATH="$$PATH:$$HOME/.local/bin"; \
+	command -v gitleaks >/dev/null || { echo "Install gitleaks: brew install gitleaks" >&2; exit 1; }; \
+	gitleaks git --config .gitleaks.toml --ignore-gitleaks-allow --gitleaks-ignore-path /dev/null \
+		--redact --verbose --no-banner --log-opts=HEAD .
+
+install-hooks: ## Once per clone: scan every commit for secrets before it's made. Needs gitleaks
+	git config core.hooksPath .github/hooks
 
 # For the pull request
 
