@@ -7,8 +7,8 @@ status: building
 ## Intent
 
 **Purpose:** collect every public model, dataset and Space (hosted demo app) on Hugging Face, with its engagement, to
-find gaps in the market for healthcare AI. A separate LangGraph workflow reads the data from Supabase, then decides which
-assets are about healthcare and which problem area each one is in. This pipeline doesn't label anything.
+find gaps in the market for healthcare AI. It adds a first healthcare label and problem area from each asset's tags.
+A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
 
 **Sources:**
 - hub-stats, a public copy of the whole Hugging Face catalog: names, tags, dates, downloads and likes, updated daily
@@ -30,7 +30,8 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 **Business rules** (apply to every table):
 - Load every asset, not only healthcare or active ones
 - Reload everything each run, except the history
-- If any table is too short, stop and keep the old data
+- Stop, and keep the old data, if models, datasets, Spaces or Space links have more than 10% fewer rows than the table
+  they replace
 
 **Limits of the source:**
 - Downloads count the last 30 days, and aren't unique users. Spaces have none
@@ -43,38 +44,38 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 ### src__models
 - **Grain:** one row per model in the latest catalog, as the source gives it
 - **Upstream:** hub-stats models file
-- **Downstream:** to be decided
+- **Downstream:** mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the model's page
-  - Stop if there are fewer than 3,000,000
+  - On a first run, stop if there are fewer than 3,000,000 (M1)
 
 ### src__datasets
 - **Grain:** one row per dataset
 - **Upstream:** hub-stats datasets file
-- **Downstream:** to be decided
+- **Downstream:** mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the dataset's page
-  - Stop if there are fewer than 1,100,000
+  - On a first run, stop if there are fewer than 1,100,000 (M1)
 
 ### src__spaces
 - **Grain:** one row per Space
 - **Upstream:** hub-stats spaces file
-- **Downstream:** to be decided
+- **Downstream:** mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the Space's page
-  - Stop if there are fewer than 1,400,000
+  - On a first run, stop if there are fewer than 1,400,000 (M1)
 
 ### src__space_links
 - **Grain:** one row per Space and each model or dataset it uses
 - **Upstream:** Hugging Face spaces API
-- **Downstream:** to be decided
+- **Downstream:** mrt__assets
 - **Business rules:**
-  - Stop if it's empty
+  - On a first run, stop if it's empty (M1)
 
 ### src__engagement_history
 - **Grain:** one row per asset and catalog date
 - **Upstream:** hub-stats models, datasets and spaces files, latest and older copies
-- **Downstream:** to be decided
+- **Downstream:** mrt__asset_history
 - **Business rules:**
   - Start with the first copy of each quarter, from October 2024
   - Each run adds the latest copy, and never removes or changes other dates
@@ -85,80 +86,71 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 
 ## Data transform
 
-Turns the source tables into one table of assets, with how much each is used now and before.
+Turns the source tables into one table of the assets people use, and one of how their numbers changed.
 
 **Business rules** (apply to every model):
-- Keep every model, dataset and Space, and mark the active ones (A1)
+- Keep only assets with 10 or more likes, or 10,000 or more downloads in the last 30 days, in the latest catalog
 
 ### mrt__assets
-- **Grain:** one row per model, dataset and Space in the latest catalog
-- **Upstream:** src__models, src__datasets, src__spaces, src__space_links, src__engagement_history
-- **Downstream:** assets export
+- **Grain:** one row per included model, dataset and Space
+- **Upstream:** src__models, src__datasets, src__spaces, src__space_links
+- **Downstream:** mrt__asset_history, assets export
 - **Business rules:**
-  - Keep one row for a model that the catalog lists twice: the one with the higher trending score (D1)
-  - An asset is active if it has 5 or more likes, or 1,000 or more downloads in the last 30 days (A1)
-  - Keep likes, downloads, all-time downloads and trending score as separate numbers, with no combined score (E1)
-  - Count the Spaces that use each model or dataset. Leave out links to assets that aren't in the catalog
-  - Add likes and all-time downloads from the newest history copy at least 3 months older, and at least 12 months
-    older. Leave them empty if the copy doesn't have them (H1)
-  - Mark downloads as suspect at 10,000 or more with 1 like or none (F1)
-  - As a short text, keep a Space's title and short description, and the first 500 characters of a dataset's
-    description (S1)
+  - Keep one row for a model that the catalog lists twice: the one with the higher trending score
+  - Keep likes, downloads, all-time downloads and trending score as separate numbers, with no combined score
+  - Count the Spaces that use each model or dataset, including Spaces below the threshold
+  - Mark an asset as suspect if it has 10,000 or more downloads in the last 30 days, and 1 like or none
+  - Keep a Space's title and short description, a dataset's whole description, and the models a model was built from
+  - Add whether any of its tags is about healthcare, and the healthcare problem areas those tags map to (T1)
+  - Never leave an asset out because its tags aren't about healthcare
+
+### mrt__asset_history
+- **Grain:** one row per included asset and catalog date it appears in
+- **Upstream:** src__engagement_history, mrt__assets
+- **Downstream:** asset_history export
+- **Business rules:**
+  - Include the dates when an asset was below the threshold
+  - Leave out assets that were removed, or are below the threshold now
+  - Keep the same four numbers as `mrt__assets`, empty if that copy doesn't have them
 
 ## Data export
 
-Sends the active assets to Supabase, a Postgres database, for the LangGraph workflow to label.
+Sends both tables to CSV files in Cloud Storage, for the LangGraph workflow to label.
 
 **Business rules** (apply to every export):
-- Replace the whole table each run
-- Stop, and keep the last export, if there are no active assets
-- Fail if the database is over 400 MB, because the free plan ends at 500 MB
-- Empty the staging copy after each load, so the table isn't stored twice (S2)
+- Replace the file each run
+- Stop, and keep the last file, if the table is empty
 
 ### assets
-- **Grain:** one row per active asset
+- **Grain:** one row per included asset
 - **Upstream:** mrt__assets
-- **Downstream:** the `assets` table in Supabase
+- **Downstream:** a CSV file in the bucket
 - **Business rules:**
-  - Send the ID, type, name, link, publisher, task, tags, short text and dates (S1)
-  - Send the numbers now and before, the Spaces using it and the suspect mark (H1, E1, F1)
+  - Send the ID, type, name, link, publisher, task, tags, dates, text and base models
+  - Send each number, the Spaces using it, the suspect mark, and the healthcare label and problem areas (T1)
+
+### asset_history
+- **Grain:** one row per included asset and catalog date
+- **Upstream:** mrt__asset_history
+- **Downstream:** a CSV file in the bucket
+- **Business rules:** none beyond the above
 
 ## Open questions
 
-Counts are from the catalog of January 1, 2027. `notebooks/hugging_face/profile.py` has a section for each.
+> **⚠️ Two questions still need the owner's answers, T1 and M1.** To finish, run
+> `/define-business-rules for hugging_face pipeline` in Claude Code. Don't build the transform or export before then.
+> Lines above that end in `(T1)` or `(M1)` can still change. Everything else is settled.
 
-- **H1. What history should LangGraph get?**
-  - **Found:** the history has 37.9 million rows, far too many for Supabase. Last quarter 60,645 models, 27,180
-    datasets and 15,538 Spaces were removed, so counting only current assets over time misses them. Past tags and
-    text aren't kept, and can only be rebuilt while hub-stats keeps its older copies
-  - **Suggested:** no history table in Supabase. Give each active asset its likes and all-time downloads from 3 and 12
-    months before, keep removed assets in BigQuery only, and record nothing more
-- **A1. What counts as active?**
-  - **Found:** 99.8% of datasets have at least one download in 30 days, so "downloaded" filters nothing. 1 like or
-    1,000 downloads keeps 852,120 assets, about 430 MB. 2 likes or 1,000 downloads keeps 324,636, about 160 MB. 5 likes
-    or 1,000 downloads keeps 196,305, about 100 MB, with 86% of likes and 96% of downloads, but only 16,388 of 1.6
-    million Spaces. Sizes are rough estimates, without the short text
-  - **Suggested:** 5 likes or 1,000 downloads, which leaves room for the short text
-- **F1. How should inflated usage be handled?**
-  - **Found:** 3,697 of the 7,163 datasets with 10,000 or more downloads have 1 like or none, and they hold 18.5% of all
-    dataset downloads. For models it's 2,823 of 12,058, with 3.4%. The top 10 publishers hold 39% of model downloads
-  - **Suggested:** drop nothing. Mark those assets as suspect, and send the publisher so LangGraph can measure how much
-    one dominates an area
-- **E1. How should engagement be compared across types?**
-  - **Found:** Spaces have no downloads, so likes are the only number all three types have
-  - **Suggested:** send each number separately, with no combined score, and compare areas by likes first
-- **S1. What does LangGraph need to label an asset?**
-  - **Found:** every asset with 5 or more likes has tags. Of those, 85% of datasets have a description and 38% of
-    Spaces have a short one. Models have no text beyond their name, tags and task
-  - **Suggested:** send the columns above. LangGraph can open the link for a model it can't place
-- **S2. How should the export fit the free plan?**
-  - **Found:** dev and prd share one database, and its size counts both. The export keeps a staging copy by default,
-    so a 125 MB table would take 500 MB across the two
-  - **Suggested:** empty the staging copy after each load, which brings that to 250 MB
-- **M1. Are the row minimums right?**
-  - **Found:** there are 3,384,503 models, 1,216,303 datasets and 1,591,657 Spaces, 11 to 14% above their minimums.
-    Space links only have to be non-empty, so a run that got one page of about 990,000 links would replace them all
-  - **Suggested:** keep the three minimums, and require 800,000 Space links
-- **D1. What about the 13 models the catalog lists twice?**
-  - **Found:** the two rows of each differ only in trending score
-  - **Suggested:** keep the raw rows, and one row in the mart, with the higher score
+Counts are from the catalog of January 1, 2027.
+
+- **T1. Which tags are about healthcare, and which problem area does each one map to?**
+  - **Found:** the owner wants this mapping in the SQL, as a column and not a filter, and may add other fields to it.
+    Tags are mostly free text from publishers, not a fixed list: the 9,876 included Spaces have 1,911 different ones,
+    and 1,175 of those are used once. Only 1,391 of these Spaces have a tag beyond the platform's own. A rough word
+    match finds 24 healthcare Spaces by tag, and 125 by name, title or short description. The tags of the included models
+    and datasets aren't checked yet
+  - **Suggested:** to be decided, once every included asset's tags are listed
+- **M1. What should a first run check, with no earlier table to compare with?**
+  - **Found:** the owner chose to compare each run with the last one. The first prd run has no last one, and a partial
+    load there would become the baseline
+  - **Suggested:** on a first run only, use the fixed minimums the ingest step has today
