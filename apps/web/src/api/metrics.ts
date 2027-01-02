@@ -32,6 +32,20 @@ export interface Cost {
   last_saved_at: string | null // when the newest result started, in dev or prd
 }
 
+/** One run of the whole pipeline in dev. */
+export interface IntegrationRun {
+  status: "passed" | "failed" | "incomplete" // incomplete: a step has no saved result
+  started_at: string // ISO datetime
+  actions_url: string | null
+  failed: Step[]
+  missing: Step[] // built, but with no result in this run
+}
+
+export interface Integration {
+  run: IntegrationRun | null // the last that passed or failed or, if there's none, the last run
+  newer: IntegrationRun | null // the last run, if it isn't the one above
+}
+
 export interface TestsRun {
   started_at: string // ISO datetime
   actions_url: string | null
@@ -53,9 +67,10 @@ export interface Coverage {
 }
 
 export interface Metrics {
-  problem: string | null // why the results can't be read. Then the next two are null
+  problem: string | null // why the results can't be read. Then the next three are null
   cost: Cost | null
   coverage: Coverage | null
+  integration: Integration | null
   can_run: Check[] // which run buttons to show. Always empty on the hosted app
 }
 

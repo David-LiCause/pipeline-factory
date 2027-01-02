@@ -156,15 +156,15 @@ Each type has a fill, border, text, quiet text and chart mark color.
 - **Transform:** peach.
 - **Export:** violet.
 
-A pipeline contains all three, so its icon is neutral: grey, with no tint.
+A pipeline contains all three, so its icon has none of their tints. It is a database in the human scope's green, on a green tile on cards. In the sidebar it has no color, like the other icons there.
 
-Use tints on metric cards, type tags, type icons and the first series in a chart. Do not tint page backgrounds, the sidebar, tables, docs or buttons. The mark colors are for chart shapes and icons, not text.
+Use tints on metric cards, data flow nodes and the first series in a chart. Do not tint page backgrounds, the sidebar, tables, docs or buttons. The mark colors are for chart shapes and icons, not text.
 
 ### Review scope
 
-The review scope graphic on the main page colors by who does the work, not by type.
+The review scope graphic in Development process colors by who does the work, not by type.
 
-- **Human scope:** light green, used only here. **AI scope:** the ingest blue. In this graphic, blue means AI, not ingest, and green does not mean pass.
+- **Human scope:** light green, also used for the pipeline icon on cards. **AI scope:** the ingest blue. In this graphic, blue means AI, not ingest, and green does not mean pass or pipeline.
 - Always with the label and icon, so color never carries the meaning alone.
 
 ### Status
@@ -175,7 +175,7 @@ The review scope graphic on the main page colors by who does the work, not by ty
 
 ### Named Rules
 
-**The One Type Rule.** Something about one step uses only that step's tint. The tints appear together only where steps are shown together, such as a pipeline's tags. The review scope graphic is the exception (see Review scope).
+**The One Type Rule.** Something about one step uses only that step's tint. The tints appear together only where steps are shown together, such as the data flow graph. The review scope graphic is the exception (see Review scope).
 
 **The Never Color Alone Rule.** Every tint or status color comes with a name, word or icon that says the same thing.
 
@@ -202,18 +202,18 @@ The review scope graphic on the main page colors by who does the work, not by ty
 ## Layout
 
 - **App structure:** one scrolling main page, plus a page for each pipeline.
-- **Sidebar:** links to the main page's sections, Overview and Pipelines. A pipeline's page highlights Pipelines. Narrow screens use a top bar with the same links, which scroll sideways when they don't fit.
+- **Sidebar:** links to the main page's sections: Overview, then Library with Pipelines indented under it. Library is only a menu group: it opens Pipelines and is never highlighted. A pipeline's page highlights Pipelines. Narrow screens use a top bar without Library, whose links scroll sideways when they don't fit.
 - **Lists:** record cards in a grid, as a section of the main page.
-- **Detail pages:** the name, its purpose, its status and schedule, then a secondary "View on GitHub" button with the GitHub icon, which opens the pipeline's folder on the public repo's `main` branch in a new tab. Then the tabs.
+- **Detail pages:** the name, its purpose, and "Work in progress" if it is, then a secondary "View on GitHub" button with the GitHub icon, which opens the pipeline's folder on the public repo's `main` branch in a new tab. Then the tabs.
 - **Spacing:** 16px between cards, 20 to 24px inside them, 48px between sections on working pages, and at least 96px between sections on the main page.
 
 **Main page.** The app's landing page, top to bottom:
-1. Overview: the name as the headline, with a description of one or two short sentences. The tone is plain and matter-of-fact, not a sales pitch.
+1. Overview: the name as the headline, with a description of one short sentence. The tone is plain and matter-of-fact, not a sales pitch.
 2. The overview graphic: an animated factory (see Overview graphic). It is 70% of the content column's width and never under 576px, and full width below 1024px.
-3. Human review scope, then How it works, both from the root README. Each has a section title and a short intro.
-   - **Human review scope** is the review scope graphic: one Pipeline frame, holding a green Human scope box and a blue AI scope box, always labelled. Human scope has solid dots, with hollow dots for the parts of the README, and AI scope has hollow dots. It says the same as `docs/images/human-vs-ai-scope.svg`: change both together. It is 80% of the content column's width, and full width on phones. The two scopes sit side by side, and stack where the frame is under 384px.
-   - **How it works** is plain text in a 560px column, never in the first person: four numbered steps down a thin vertical line, each a title that says whether a human or AI does it, one sentence, then three short bullets underneath. No cards or columns.
-   - **Indent:** headings and intros start at the column's left edge. The two graphics and the steps share one left edge, 40px in from it. For the factory that is the island's left edge, not the canvas's. On tablets the review scope graphic and steps are 32px in, and on phones nothing is indented.
+3. Development process, then How it works, both from the root README. Each has a section title and a short intro.
+   - **Development process** is the review scope graphic: one Pipeline frame, holding a green Human scope box and a blue AI scope box, always labelled. Human scope has solid dots, with hollow dots for the parts of the README, and AI scope has hollow dots. It says the same as `docs/images/human-vs-ai-scope.svg`: change both together. It is 80% of the content column's width, and full width on phones. The two scopes sit side by side, and stack where the frame is under 384px.
+   - **How it works** is plain text in a 560px column, never in the first person. First the two challenges of data pipelines, each a short title and a sentence, then how the process answers them. Then five numbered steps down a thin vertical line, each a title that says whether a human or AI does it, one sentence, then three short bullets underneath. No cards or columns.
+   - **Indent:** headings and intros start at the column's left edge. The two graphics, the challenges and the steps share one left edge, 40px in from it. For the factory that is the island's left edge, not the canvas's. On tablets the review scope graphic, challenges and steps are 32px in, and on phones nothing is indented.
 4. Pipelines, a grid of record cards.
 
 ## Elevation & Depth
@@ -235,24 +235,24 @@ The overview graphic is the only thing that plays by itself (see Overview graphi
 ## Components
 
 - **Metric card:** tinted fill and border. A label at the top, a large value, then one line of detail in the type's quiet color.
-- **Record card:** one pipeline. White with a grey border, a small neutral icon, a name and a short description. At the foot, a tag for each step that's built, then the status in words: "Building" or "Built", and "Not approved yet" when the README says so or has open questions. The border darkens on hover.
+- **Record card:** one pipeline. White with a grey border, a small icon on a green tile, a name and a short description. At the foot, "Work in progress" while a step that the README plans has no code yet. A finished pipeline shows no status. The border darkens on hover.
 - **Table:** no outer box or stripes. Quiet header text, thin lines between rows, and numbers right-aligned in tabular figures.
-- **Tabs:** plain text, with an ink underline on the current tab. Detail pages use this order: README (the default, in capitals), Data flow, Cost metrics, then Test coverage. A tab that doesn't apply is left out, not shown empty or disabled.
-- **README tab:** the pipeline's README without its title and header block. A "Proposed by AI, not approved yet" note becomes a grey call-out at the top. A README with open questions and no note gets a short one of its own. Open questions stay visible.
+- **Tabs:** plain text, with an ink underline on the current tab. Detail pages use this order: README (the default, in capitals), Graph, Cost metrics, Integration tests, Data tests, then Unit tests. A tab that doesn't apply is left out, not shown empty or disabled.
+- **README tab:** the pipeline's README without its title and header block. A "Proposed by AI, not approved yet" note becomes a grey call-out at the top. Open questions stay visible, with no call-out of their own.
 - **Cost metrics tab:** a table with a row for each step, then a total, for 1, 10 and 100 runs. 10 and 100 are labelled as estimates. On phones, each row becomes a short list. Below it, a line says whether it was measured in prd or dev, and when. A failed step, an unknown cost or a missing step is named in words, and then there is no total. "$0.00" and "Unknown" are never mixed up.
-- **Test coverage tab:** one row for each result, with its value in large figures, then the date of the run.
-- **Both results tabs:** "Not measured yet" is a grey notice, and only for a pipeline with no results. If the results can't be read, the notice says that instead. The run button is at the top right, and only in the app started with `make app`. The cost run asks first.
+- **Integration tests, Data tests and Unit tests tabs:** one table style, with a row for each result and its value in large figures, then the date of the run. Data tests shows how many models have tests, so it never says they passed. Integration tests has one row, for the last run of the whole pipeline in dev: Passed, Failed or Incomplete, and which step is to blame.
+- **All four results tabs:** "Not measured yet" is a grey notice, and only for a pipeline with no results. If the results can't be read, the notice says that instead. The run button is at the top right, and only in the app started with `make app`. The cost run asks first.
 - **Buttons:** the main action is ink with white text. Others are white with a thin border. One main button per view.
 - **Sidebar item:** the current item has a surface background and ink text, with no color.
 - **Charts:** the page's type mark color first, then ink, then grey. Light gridlines, and direct labels instead of a legend where they fit.
-- **Data flow graph:** in its own tab, on a white card. It reads from left to right, and tables of the same step start in the same column. Each node has the name of its step above its own name, and its step's tint. Sources and destinations are grey. When the graph is too wide, it scrolls sideways before its labels get too small to read, and a line above it says so. The same content is below it as text.
+- **Data flow graph:** in the Graph tab, on a white card. It reads from left to right, and tables of the same step start in the same column. Each node has the name of its step above its own name, and its step's tint. Intermediate tables (`stg` and `int` models) are white with the transform outline, because people don't review them. Sources and destinations are grey. When the graph is too wide, it scrolls sideways before its labels get too small to read, and a line above it says so. The same content is below it as text.
 - **Focus:** every interactive element shows a clear ink focus ring.
 
 ## Overview graphic
 
 An isometric, cutaway factory on an island, with thin dark outlines, flat fills and a hard shadow. It shows how a pipeline gets built, from left to right: a person defines the intent, a robot adds ingest, a person adds the business rules, robots add transform and export, a person approves, and a truck takes it to `main`. It loops, has a pause button, and starts still with reduced motion. The first frame tells the whole story in one picture.
 
-Its four labels match the steps in How it works. When the drawing is under 660px wide, they are shorter and the signs on the wall are left out.
+Its five labels match the steps in How it works. When the drawing is under 660px wide, they are shorter and the signs on the wall are left out.
 
 **Color scheme: Greenhouse.** Deep green and cream, for this graphic only. The three steps keep the colors they have in the rest of the app: the border color on top, the mark color on the dark side, and a mix of the two between them.
 

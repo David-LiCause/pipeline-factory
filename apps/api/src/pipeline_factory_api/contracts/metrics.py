@@ -34,6 +34,21 @@ class Cost(BaseModel):
     last_saved_at: datetime | None  # when the newest result started, in dev or prd
 
 
+class IntegrationRun(BaseModel):
+    """One run of the whole pipeline in dev."""
+
+    status: Literal["passed", "failed", "incomplete"]  # incomplete: a step has no saved result
+    started_at: datetime
+    actions_url: str | None
+    failed: list[Step]
+    missing: list[Step]  # built, but with no result in this run
+
+
+class Integration(BaseModel):
+    run: IntegrationRun | None  # the last that passed or failed or, if there's none, the last run
+    newer: IntegrationRun | None  # the last run, if it isn't the one above
+
+
 class TestsRun(BaseModel):
     started_at: datetime
     actions_url: str | None
@@ -55,9 +70,10 @@ class Coverage(BaseModel):
 
 
 class Metrics(BaseModel):
-    problem: str | None  # why the results can't be read. Then the next two are None
+    problem: str | None  # why the results can't be read. Then the next three are None
     cost: Cost | None
     coverage: Coverage | None
+    integration: Integration | None
     can_run: list[Check]  # which run buttons to show. Always empty on the hosted app
 
 

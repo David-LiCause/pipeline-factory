@@ -1,15 +1,17 @@
 // Pipelines: PipelineIndex is the main page's grid of cards, one per pipeline. /pipelines/<name> is
-// that pipeline's page: its purpose, status and schedule, then its tabs (see PipelineTabs).
+// that pipeline's page: its purpose and whether it is still being built, then its tabs (see PipelineTabs).
 
-import type { ReactNode } from "react"
 import { Link, useParams } from "react-router"
 
-import { isNotFound, usePipeline, usePipelines, type PipelineDetail, type PipelineSummary } from "@/api/pipelines"
+import { isNotFound, usePipeline, usePipelines, type PipelineDetail } from "@/api/pipelines"
 import { GitHubLink } from "@/components/GitHubLink"
 import { PipelineTabs } from "@/components/PipelineTabs"
-import { Breadcrumbs, Card, CardGrid, ErrorText, PageHead, Quiet, Status, Tag } from "@/components/ui"
+import { Breadcrumbs, Card, CardGrid, ErrorText, PageHead, Quiet } from "@/components/ui"
 import { capitalized } from "@/lib/format"
 import { IndexSection } from "@/pages/home/IndexSection"
+
+/** The only status shown: a finished pipeline has none. */
+const IN_PROGRESS = "Work in progress"
 
 export function PipelineIndex() {
   const pipelines = usePipelines()
@@ -20,7 +22,7 @@ export function PipelineIndex() {
       title="Pipelines"
       last
       count={count === undefined ? undefined : `${count} pipeline${count === 1 ? "" : "s"}`}
-      description="Open one to read its README, and see its data flow, cost and test coverage."
+      description="Data pipelines built with dlt, dbt and BigQuery. Click into one to see its README, graph, cost metrics and tests."
     >
       {pipelines.isPending && <Quiet>Loading pipelines…</Quiet>}
       {pipelines.error && <ErrorText>{pipelines.error.message}</ErrorText>}
@@ -32,34 +34,12 @@ export function PipelineIndex() {
               to={`/pipelines/${p.name}`}
               name={p.name}
               description={capitalized(p.purpose)}
-              foot={
-                <>
-                  {p.steps_built.length > 0 && (
-                    <span className="flex flex-wrap gap-1.5">
-                      <span className="sr-only">Steps built:</span>
-                      {p.steps_built.map((step) => (
-                        <Tag key={step} kind={step} />
-                      ))}
-                    </span>
-                  )}
-                  <PipelineStatus pipeline={p} />
-                </>
-              }
+              foot={p.in_progress && IN_PROGRESS}
             />
           ))}
         </CardGrid>
       )}
     </IndexSection>
-  )
-}
-
-/** "Building" or "Built", and whether the owner still has to approve the README. */
-function PipelineStatus({ pipeline }: { pipeline: PipelineSummary }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-      <span>{capitalized(pipeline.status)}</span>
-      {!pipeline.approved && <Status status="attention">Not approved yet</Status>}
-    </span>
   )
 }
 
@@ -99,23 +79,14 @@ function PipelineView({ pipeline }: { pipeline: PipelineDetail }) {
     <>
       <PageHead title={pipeline.name} />
       <p className="mt-4 max-w-[65ch] text-detail text-quiet">{capitalized(pipeline.purpose)}</p>
-      <dl className="mt-4 grid max-w-[65ch] grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-detail">
-        <Fact label="Status">
-          <PipelineStatus pipeline={pipeline} />
-        </Fact>
-        {pipeline.schedule && <Fact label="Schedule">{capitalized(pipeline.schedule)}</Fact>}
-      </dl>
+      {pipeline.in_progress && (
+        <dl className="mt-4 flex gap-x-6 text-detail">
+          <dt className="text-quiet">Status</dt>
+          <dd>{IN_PROGRESS}</dd>
+        </dl>
+      )}
       <GitHubLink path={`pipelines/${pipeline.name}`} />
       <PipelineTabs pipeline={pipeline} path={`/pipelines/${pipeline.name}`} />
-    </>
-  )
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <>
-      <dt className="text-quiet">{label}</dt>
-      <dd>{children}</dd>
     </>
   )
 }

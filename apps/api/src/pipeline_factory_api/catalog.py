@@ -8,6 +8,7 @@ from typing import get_args
 
 from pipeline_factory_api import graph
 from pipeline_factory_api.contracts.pipelines import PipelineDetail, PipelineSummary, Step
+from pipeline_factory_api.models import read_models
 from shared.readme import HEADER, Readme, parse_readme
 from shared.settings import ROOT
 
@@ -32,9 +33,8 @@ def get_pipeline(name: str) -> PipelineDetail | None:
     readme = parse_readme(text, name)
     return PipelineDetail(
         **summary(name, readme).model_dump(),
-        schedule=one_line(readme.intent("Schedule")),
         readme=HEADER.sub("", text).strip(),
-        graph=graph.build(readme),
+        graph=graph.build(readme, read_models(PIPELINES / name / "transform")),
     )
 
 
@@ -43,13 +43,25 @@ def read(name: str) -> str:
 
 
 def summary(name: str, readme: Readme) -> PipelineSummary:
+    built = [step for step in get_args(Step) if has_step(PIPELINES / name, step)]
     return PipelineSummary(
         name=name,
         purpose=one_line(readme.intent("Purpose")),
-        status=readme.status or "building",  # a draft with a broken header still shows
+        in_progress=in_progress(readme, built),
         approved=readme.approved,
-        steps_built=[step for step in get_args(Step) if has_step(PIPELINES / name, step)],
+        steps_built=built,
     )
+
+
+def in_progress(readme: Readme, built: list[Step]) -> bool:
+    """Whether a step is still to be planned or built. Only an export can be planned as "None."
+
+    This is about the code. Whether the owner has approved the README is `approved`.
+    """
+    if "Data export" not in readme.entries:
+        return True
+    planned = {"ingest", "transform"} | ({"export"} if readme.tables("Data export") else set())
+    return not planned <= set(built)
 
 
 def has_step(folder: Path, step: str) -> bool:

@@ -4,18 +4,22 @@ import re
 
 import pytest
 from pipeline_factory_api import graph
+from pipeline_factory_api.models import read_models
 
+from shared import dbt
 from shared.readme import parse_readme
 from shared.settings import ROOT
 
 READMES = sorted((ROOT / "pipelines").glob("*/README.md"))
-ORDER = ["source", "ingest", "transform", "export", "destination"]
-STEPS = ORDER[1:4]
+ORDER = ["source", "ingest", "intermediate", "transform", "export", "destination"]
+STEPS = ["ingest", "transform", "export"]
 
 
-def draw(text: str) -> tuple[dict[str, list[str]], set[tuple[str, str]]]:
+def draw(
+    text: str, models: dict[str, set[str]] | None = None
+) -> tuple[dict[str, list[str]], set[tuple[str, str]]]:
     """The labels of each kind of node, and the labels that each edge connects."""
-    result = graph.build(parse_readme(text, "demo"))
+    result = graph.build(parse_readme(text, "demo"), models)
     labels = {node.id: node.label for node in result.nodes}
     assert len(labels) == len(result.nodes), "two nodes have the same ID"
     kinds = [node.kind for node in result.nodes]
@@ -90,6 +94,7 @@ def test_the_example_in_the_standards():
     assert nodes == {
         "source": ["CMS policy file"],
         "ingest": ["src__policies"],
+        "intermediate": [],
         "transform": ["mrt__policies"],
         "export": ["policy_list"],
         "destination": ["a CSV file in the bucket"],
@@ -116,6 +121,7 @@ def test_a_pipeline_with_only_ingest():
     assert nodes == {
         "source": [source, "an API"],
         "ingest": ["src__a", "src__b", "src__c"],
+        "intermediate": [],
         "transform": [],
         "export": [],
         "destination": [],
@@ -134,7 +140,7 @@ def test_a_link_that_only_one_end_mentions_is_drawn():
     }
 
 
-def test_models_that_ai_decides_on_are_left_out():
+def test_a_readme_that_names_intermediate_models_does_not_add_them():
     text = step("ingest", ("src__a", "a file", "stg__a")) + step(
         "transform", ("mrt__a", "src__a, int__a", "none")
     )
@@ -178,3 +184,69 @@ def test_a_line_that_wraps_is_read_to_its_end():
         ("src__a", "mrt__a"),
         ("src__a", "mrt__b"),
     }
+
+
+# The intermediate tables, which come from the dbt code.
+
+
+@pytest.mark.parametrize("file", READMES, ids=lambda file: file.parent.name)
+def test_intermediate_tables_match_dbt(file):
+    transform = file.parent / "transform"
+    models = read_models(transform)
+    if not (transform / "dbt_project.yml").exists():
+        assert models == {}
+        return
+    found = dbt.manifest(transform)
+    nodes = found["nodes"] | found["sources"]
+    expected = {
+        node["name"]: {nodes[key]["name"] for key in node["depends_on"]["nodes"]}
+        for node in found["nodes"].values()
+        if node["resource_type"] in ("model", "snapshot")
+    }
+    assert models == expected
+
+    shown, edges = draw(file.read_text(), models)
+    assert set(shown["intermediate"]) == {m for m in expected if m.startswith(("stg__", "int__"))}
+    for name in shown["intermediate"]:
+        assert any(target == name for _, target in edges), f"nothing feeds {name}"
+        assert any(source == name for source, _ in edges), f"{name} feeds nothing"
+
+
+CHAIN = step("ingest", ("src__a", "a file", "mrt__a, mrt__b"), ("src__b", "a file", "mrt__a"))
+CHAIN += step("transform", ("mrt__a", "src__a, src__b", "none"), ("mrt__b", "src__a", "none"))
+
+
+def test_intermediate_tables_replace_the_edges_that_skip_them():
+    models = {
+        "stg__a": {"src__a__items", "_dlt_loads"},  # a list in src__a, and dlt's own table
+        "int__a": {"stg__a"},
+        "mrt__a": {"int__a", "src__b"},
+        "mrt__b": {"src__a", "stg__a"},
+    }
+    nodes, edges = draw(CHAIN, models)
+    assert nodes["intermediate"] == ["stg__a", "int__a"]
+    assert edges == {
+        ("a file", "src__a"),
+        ("a file", "src__b"),
+        ("src__a", "stg__a"),
+        ("stg__a", "int__a"),
+        ("int__a", "mrt__a"),
+        ("src__b", "mrt__a"),
+        ("stg__a", "mrt__b"),
+        ("src__a", "mrt__b"),  # the code reads it directly too
+    }
+
+
+def test_edges_stay_for_tables_that_have_no_code_yet():
+    nodes, edges = draw(CHAIN, {"stg__a": {"src__a"}, "mrt__b": {"stg__a"}})
+    assert {("src__a", "mrt__a"), ("src__b", "mrt__a")} <= edges
+    assert ("src__a", "mrt__b") not in edges
+
+
+def test_only_calls_that_dbt_runs_count(tmp_path):
+    (tmp_path / "models/stg").mkdir(parents=True)
+    (tmp_path / "models/stg/stg__a.sql").write_text(
+        "{# {{ ref('old') }} #}\n-- ref('said')\n"
+        "select * from {{ source('demo', \"src__a\") }} join {{ ref( 'stg__b' ) }}"
+    )
+    assert read_models(tmp_path) == {"stg__a": {"src__a", "stg__b"}}

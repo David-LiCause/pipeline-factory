@@ -9,6 +9,13 @@
 A step passes only if its data checks pass, and the next one starts only if it passed. There are no evals. Add them only if
 a pipeline uses an LLM.
 
+The web app shows these as three tabs:
+
+- **Unit tests:** the Python tests of `ingest/` and `export/`, on made-up data.
+- **Data tests:** dbt's tests. Data tests check the real tables, and dbt's unit tests check the SQL on made-up rows. Both
+  need BigQuery, so they run with the transform step, not in `make unit-tests`. dbt's unit tests are skipped in prd.
+- **Integration tests:** one integration test is one real run of the whole pipeline in dev. It passes if every step does.
+
 ## Commands
 
 Each command has the same name as its GitHub Actions workflow, which calls it, so the two can't drift apart. They all use
@@ -70,7 +77,7 @@ README. For anything not run, write "Not run: <why>".
 
 | Number | How it's measured |
 | --- | --- |
-| **Cost per run** | What BigQuery billed for the pipeline's own queries during each step's last dev run, at $6.25 per TiB. Leaves out storage, GitHub minutes, Supabase, paid sources and the free 1 TiB a month |
+| **Cost per run** | What BigQuery billed for the pipeline's own queries during each step's last dev run, at $6.25 per TiB. It only covers BigQuery queries for now, and leaves out storage, GitHub minutes, Supabase, paid sources and the free 1 TiB a month |
 | **Python coverage** | Lines of `ingest/` and `export/` that the tests run |
 | **Models tested** | dbt models and snapshots with at least one data or unit test |
 | **Keys tested** | dbt models and snapshots with a key tested as unique and not null |
@@ -84,6 +91,8 @@ GitHub saves results from `main` to Supabase, for the web app. Nothing is saved 
 - **Cost:** the `run-` workflows save each step's status, time and cost, in dev and prd, even if the step fails. If saving
   fails, the run only prints a warning.
 - **Coverage:** `save-metrics.yml` saves it on each merge to `main`.
+- **Integration tests:** the app works these out from the steps saved for cost, in dev only. A step run on its own doesn't
+  count as a pass. Data tests only saves how many models have tests, not whether the tests passed.
 - **An unmerged branch's export isn't saved,** because its code must not get the login. The login is in the `metrics`
   environment on GitHub, which only `main` can use.
 

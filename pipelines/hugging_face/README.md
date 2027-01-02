@@ -7,8 +7,8 @@ status: building
 ## Intent
 
 **Purpose:** collect every public model, dataset and Space (hosted demo app) on Hugging Face, with its engagement, to
-find gaps in the market for healthcare AI. It adds a first healthcare label and problem area from each asset's tags.
-A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
+understand the market landscape for healthcare AI. It adds a first healthcare label and problem area from each asset's
+tags. A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
 
 **Sources:**
 - hub-stats, a public copy of the whole Hugging Face catalog: names, tags, dates, downloads and likes, updated daily
@@ -17,8 +17,8 @@ A separate LangGraph workflow reads the exported files from Cloud Storage and ma
 **Schedule:** none. The owner runs it by hand when fresh numbers are needed
 
 **Business questions:**
-- Where are the gaps: which healthcare problem areas, once LangGraph has labeled them, get a lot of engagement but have
-  few models, datasets and Spaces?
+- Which healthcare problem areas, once LangGraph has labeled them, get a lot of engagement but have few models, datasets
+  and Spaces?
 - How many assets does each area have, and how much are they used?
 - Does one publisher or asset make up most of an area's engagement, or do its numbers look inflated?
 - How have the number of assets and their engagement changed over time?

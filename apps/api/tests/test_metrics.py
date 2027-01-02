@@ -28,6 +28,7 @@ def test_no_results_yet(results):
         "problem": None,
         "cost": {"run": None, "newer": None, "last_saved_at": None},
         "coverage": {"run": None, "newer": None},
+        "integration": {"run": None, "newer": None},
         "can_run": [],
     }
 
@@ -107,6 +108,73 @@ def test_prd_is_shown_if_it_has_any_results(results):
     assert cost["last_saved_at"] == "2027-01-03T00:00:00Z"
 
 
+def test_an_integration_test_passes_if_every_step_passed(results):
+    results.run("ingest")
+    results.run("transform", hours=1, cost_usd=None)  # an unknown cost isn't a failure
+    assert get()["integration"] == {
+        "run": {
+            "status": "passed",
+            "started_at": "2027-01-02T00:00:00Z",
+            "actions_url": f"{GITHUB_RUN}1",
+            "failed": [],
+            "missing": [],
+        },
+        "newer": None,
+    }
+
+
+@pytest.mark.parametrize(
+    ("steps", "failed", "missing"),
+    [
+        ({"ingest": "passed", "transform": "failed"}, ["transform"], []),
+        ({"ingest": "failed"}, ["ingest"], ["transform"]),
+    ],
+)
+def test_an_integration_test_fails_if_a_step_failed(results, steps, failed, missing):
+    results.run("ingest", 1)
+    results.run("transform", 1)
+    for step, status in steps.items():
+        results.run(step, 2, status=status)
+    found = get()["integration"]
+    assert (found["run"]["status"], found["newer"]) == ("failed", None)
+    assert (found["run"]["failed"], found["run"]["missing"]) == (failed, missing)
+
+
+def test_an_integration_test_with_a_missing_step_never_counts_as_passed(results):
+    results.run("ingest", 1)
+    run = get()["integration"]["run"]
+    assert (run["status"], run["missing"]) == ("incomplete", ["transform"])
+
+
+def test_a_single_step_does_not_replace_the_last_integration_test(results):
+    results.run("ingest", 1)
+    results.run("transform", 1)
+    results.run("ingest", 2)
+    found = get()["integration"]
+    assert (found["run"]["status"], found["run"]["actions_url"]) == ("passed", f"{GITHUB_RUN}1")
+    assert (found["newer"]["status"], found["newer"]["missing"]) == ("incomplete", ["transform"])
+
+
+def test_a_rerun_can_turn_a_failed_integration_test_into_a_pass(results):
+    results.run("ingest")
+    results.run("transform", hours=1, status="failed")
+    results.run("transform", hours=2, attempt=2)
+    assert get()["integration"]["run"]["status"] == "passed"
+
+
+def test_a_run_in_prd_is_not_an_integration_test(results):
+    for step in ("ingest", "transform"):
+        results.run(step, env="prd")
+    assert get()["integration"] == {"run": None, "newer": None}
+
+
+def test_a_pipeline_without_a_transform_has_no_integration_test(results):
+    results.run("ingest", pipeline="hugging_face")
+    found = get("hugging_face")
+    assert found["cost"]["run"]
+    assert found["integration"] == {"run": None, "newer": None}
+
+
 def test_coverage_is_from_the_last_run_that_measured_it(results):
     results.coverage(1, lines_total=10)
     given = {"lines_covered": 9, "lines_total": 10, "tests_passed": 5, "tests_failed": 1}
@@ -131,7 +199,7 @@ def test_a_first_run_that_measured_nothing_is_not_the_same_as_no_run(results):
 def test_without_the_login_the_page_says_so():
     found = get()
     assert found["problem"] == "The app isn't connected to the saved results."
-    assert (found["cost"], found["coverage"]) == (None, None)
+    assert (found["cost"], found["coverage"], found["integration"]) == (None, None, None)
 
 
 @pytest.mark.parametrize(

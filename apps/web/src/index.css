@@ -106,12 +106,17 @@
     --kind-mark: var(--color-ingest-mark);
   }
   [data-kind="transform"],
-  .kind-transform {
+  .kind-transform,
+  .kind-intermediate {
     --kind-fill: #fcebe1;
     --kind-rule: #f2d2bf;
     --kind-text: #5d2a1a;
     --kind-quiet: #8a5a48;
     --kind-mark: var(--color-transform-mark);
+  }
+  /* Part of transform, but not a table that people review: its outline, without the fill. */
+  .kind-intermediate {
+    --kind-fill: var(--color-panel);
   }
   [data-kind="export"],
   .kind-export {
@@ -129,6 +134,7 @@
     --kind-text: var(--color-ink);
     --kind-quiet: var(--color-quiet);
   }
+  [data-kind="pipeline"],
   [data-scope="human"] {
     --kind-fill: #e6f4e9;
     --kind-rule: #c5e3cc;
