@@ -27,6 +27,8 @@ PARTS_OF_CHECKS = {"ruff-check", "ruff-format", "dbt-parse", "sql-style"}
 # standards/docs/testing.md says why these have no partner.
 ONLY_COMMANDS = {*CHECKS.values(), *PARTS_OF_CHECKS, "metrics", "compare"}
 ONLY_WORKFLOWS = {"pr-checks", "pr-manual-approval-gate"}
+# How a login that only one pipeline uses is passed on. An export's can also go to a tested branch.
+ONE_PIPELINE = ("${{ inputs.name == '", "${{ (inputs.name == '")
 
 
 def schedule_problems(filename: str, workflow: dict) -> list[str]:
@@ -65,9 +67,12 @@ def test_integration_tests_can_run_each_step_in_dev():
     workflow = WORKFLOWS["integration-tests.yml"]
     choice = workflow["on"]["workflow_dispatch"]["inputs"]["step"]
     assert (choice["type"], choice["default"]) == ("choice", "pipeline")
-    assert choice["options"] == ["pipeline", *STEPS] == list(workflow["jobs"])
-    for step, job in workflow["jobs"].items():
-        assert job["if"] == f"inputs.step == '{step}'"
+    jobs = dict(workflow["jobs"])
+    del jobs["refuse-branch"]
+    assert choice["options"] == ["pipeline", *STEPS] == list(jobs)
+    for step, job in jobs.items():
+        no_branch = "" if step == "export" else " && inputs.branch == ''"
+        assert job["if"] == f"inputs.step == '{step}'{no_branch}"
         assert job["uses"] == f"./.github/workflows/run-{step}.yml"
         assert job["with"]["env"] == "dev"
         accepted = WORKFLOWS[f"run-{step}.yml"]["on"]["workflow_call"]
@@ -75,7 +80,31 @@ def test_integration_tests_can_run_each_step_in_dev():
         assert set(job["secrets"]) == set(accepted["secrets"])
         for name, secret in accepted["secrets"].items():
             if secret["required"] == "false":  # a login that only one pipeline uses
-                assert job["secrets"][name].startswith("${{ inputs.name == '")
+                assert job["secrets"][name].startswith(ONE_PIPELINE)
+
+
+def test_only_an_export_in_dev_can_run_an_unmerged_claude_branch():
+    for name, workflow in WORKFLOWS.items():
+        if name not in ("integration-tests.yml", "run-export.yml"):
+            assert "inputs.branch" not in json.dumps(workflow), name
+    tests = WORKFLOWS["integration-tests.yml"]["jobs"]
+    assert [step for step, job in tests.items() if "branch" in job.get("with", {})] == ["export"]
+    refuse = tests["refuse-branch"]
+    assert refuse["if"] == "inputs.step != 'export' && inputs.branch != ''"
+    assert "exit 1" in refuse["steps"][0]["run"]
+
+    steps = WORKFLOWS["run-export.yml"]["jobs"]["export"]["steps"]
+    guard, checkout = steps[1], steps[2]  # refused before any code is fetched or any login is made
+    assert guard["if"] == (
+        "inputs.branch != '' && (inputs.env != 'dev' || !startsWith(inputs.branch, 'claude/'))"
+    )
+    assert "exit 1" in guard["run"]
+    assert checkout["with"]["ref"] == (
+        "${{ inputs.branch && format('refs/heads/{0}', inputs.branch) || '' }}"
+    )
+    # Runs on main, prd ones included, share a cache.
+    uv = next(step for step in steps if "setup-uv" in step.get("uses", ""))
+    assert uv["with"]["enable-cache"] == "${{ inputs.branch == '' }}"
 
 
 @pytest.mark.parametrize("step", ["pipeline", *STEPS])
@@ -83,7 +112,7 @@ def test_a_run_started_by_hand_always_uses_dev(step):
     workflow = WORKFLOWS[f"run-{step}.yml"]
     form = workflow["on"]["workflow_dispatch"]["inputs"]
     called = workflow["on"]["workflow_call"]
-    assert set(form) == set(called["inputs"]) - {"env"}
+    assert set(form) == set(called["inputs"]) - {"env", "branch"}
     given = []
     for job in workflow["jobs"].values():
         # The run workflows pass env on to each other, or to one `make` command.
@@ -100,7 +129,7 @@ def test_a_run_started_by_hand_always_uses_dev(step):
         return
     for name, secret in called["secrets"].items():
         if secret["required"] == "false":  # a login that only one pipeline uses
-            assert all(v[name].startswith("${{ inputs.name == '") for v in given if name in v)
+            assert all(v[name].startswith(ONE_PIPELINE) for v in given if name in v)
 
 
 def test_only_the_gate_runs_from_main_on_a_pull_request():

@@ -47,7 +47,8 @@ The full process is in [`standards/docs/process.md`](standards/docs/process.md),
 
 **In a Claude Code cloud session,** skip steps 2 and 3. Set `GCP_PROJECT_ID` and `GCP_BUCKET` as environment variables, and
 add the service account key as a **network secret** for `bigquery.googleapis.com` and `storage.googleapis.com`. A proxy
-adds the login to each request, so the code only holds a placeholder. The Supabase export hasn't been tested there.
+adds the login to each request, so the code only holds a placeholder. Supabase exports can't run there, so
+[GitHub runs them](standards/docs/export.md#supabase-from-a-cloud-session).
 
 **Supabase** is only needed for exports to it. [`export.md`](standards/docs/export.md#setting-up-supabase) has the setup.
 

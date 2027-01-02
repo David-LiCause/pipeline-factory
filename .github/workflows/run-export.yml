@@ -29,6 +29,10 @@ on:
         description: Drop saved state and redo everything
         default: false
         type: boolean
+      branch:
+        description: A claude/ branch to run instead of main, in dev. Only integration-tests.yml sets it
+        default: ""
+        type: string
     secrets:
       GCP_PROJECT_ID:
         required: true
@@ -68,8 +72,15 @@ jobs:
         run: |
           echo "::error::Google Cloud only accepts logins from main. Test other branches from a laptop."
           exit 1
+      - name: Only test claude/ branches, in dev
+        if: inputs.branch != '' && (inputs.env != 'dev' || !startsWith(inputs.branch, 'claude/'))
+        run: |
+          echo "::error::Only a claude/ branch can be tested here, and only in dev."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # Empty means the commit this run started from, on main.
+          ref: ${{ inputs.branch && format('refs/heads/{0}', inputs.branch) || '' }}
           persist-credentials: false
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
@@ -77,6 +88,8 @@ jobs:
           workload_identity_provider: ${{ secrets.GCP_LOGIN_PROVIDER }}
           service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: ${{ inputs.branch == '' }} # prd runs read the cache, so a branch can't fill it
       - run: make run-export
         env: # inputs go here, never in the command, so they can't run code
           name: ${{ inputs.name }}
@@ -84,5 +97,6 @@ jobs:
           full: ${{ inputs.full && '1' || '' }}
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
           GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
-          # Only the pipeline that uses a login gets it, because a run by hand can see them all.
-          SUPABASE_DB_URL: ${{ inputs.name == 'clinicaltrials_gov' && secrets.SUPABASE_DB_URL || '' }}
+          # Only the pipeline that uses a login gets it, because a run by hand can see them all. A branch
+          # gets it too, because a new export isn't listed here until it's merged.
+          SUPABASE_DB_URL: ${{ (inputs.name == 'clinicaltrials_gov' || inputs.branch != '') && secrets.SUPABASE_DB_URL || '' }}

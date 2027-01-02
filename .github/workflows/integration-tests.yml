@@ -4,6 +4,11 @@
 #   gh workflow run integration-tests.yml -f name=cms_medicare_ncd
 #   gh workflow run integration-tests.yml -f name=cms_medicare_ncd -f step=ingest
 # step=export fails if the pipeline has no export, as it does in `make`. step=pipeline skips it.
+#
+# One exception: branch=claude/<branch> runs that branch's export, because Claude Code cloud sessions
+# can't connect to Supabase. The branch's code isn't reviewed yet and gets real logins, so it's only
+# for the export step, in dev.
+#   gh workflow run integration-tests.yml -f name=clinicaltrials_gov -f step=export -f branch=claude/x
 name: Integration tests
 
 on:
@@ -18,6 +23,10 @@ on:
         default: pipeline
         type: choice
         options: [pipeline, ingest, transform, export]
+      branch:
+        description: Only for step=export. A claude/ branch to test, instead of main
+        default: ""
+        type: string
       full:
         description: Drop saved state and redo everything
         default: false
@@ -31,12 +40,12 @@ concurrency:
   group: ${{ inputs.name }}-dev
   queue: max # wait for the run in progress; without this, a new run cancels one that's waiting
 
-# Only the chosen job runs. A login for one source or destination only goes to the pipeline and step
+# Only the chosen job runs, or the last one if a branch is given for another step. A login for one source or destination only goes to the pipeline and step
 # that uses it.
 jobs:
   pipeline:
     name: Pipeline
-    if: inputs.step == 'pipeline'
+    if: inputs.step == 'pipeline' && inputs.branch == ''
     uses: ./.github/workflows/run-pipeline.yml
     with:
       name: ${{ inputs.name }}
@@ -52,7 +61,7 @@ jobs:
 
   ingest:
     name: Ingest
-    if: inputs.step == 'ingest'
+    if: inputs.step == 'ingest' && inputs.branch == ''
     uses: ./.github/workflows/run-ingest.yml
     with:
       name: ${{ inputs.name }}
@@ -67,7 +76,7 @@ jobs:
 
   transform:
     name: Transform
-    if: inputs.step == 'transform'
+    if: inputs.step == 'transform' && inputs.branch == ''
     uses: ./.github/workflows/run-transform.yml
     with:
       name: ${{ inputs.name }}
@@ -87,9 +96,21 @@ jobs:
       name: ${{ inputs.name }}
       env: dev
       full: ${{ inputs.full }}
+      branch: ${{ inputs.branch }}
     secrets:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
       GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
       GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
-      SUPABASE_DB_URL: ${{ inputs.name == 'clinicaltrials_gov' && secrets.SUPABASE_DB_URL || '' }}
+      SUPABASE_DB_URL: ${{ (inputs.name == 'clinicaltrials_gov' || inputs.branch != '') && secrets.SUPABASE_DB_URL || '' }}
+
+  refuse-branch:
+    name: Refuse a branch for other steps
+    if: inputs.step != 'export' && inputs.branch != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - run: |
+          echo "::error::A branch only works with step=export. Test the other steps in your own session."
+          exit 1
