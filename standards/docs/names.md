@@ -24,7 +24,8 @@ folder and its datasets.
 ```
 
 - **Source tables keep the source's own names** after `src__`, such as `src__ncd_trkg`. Readable names start at `stg__`.
-- **Groups** are optional, for pipelines with many models: `mrt__<group>__<model>`, such as `mrt__eligibility__criteria`.
+- **Groups** are optional in any dbt layer, for pipelines with many models: `<layer>__<group>__<model>`, such as
+  `mrt__eligibility__criteria`.
 - **dbt model names are the table names.** They only need to be unique within a pipeline.
 - **Lists inside a table** get their own table from dlt, also with `__`, such as `src__models__tags`.
 
