@@ -1,0 +1,189 @@
+"""The saved results, read from a local file with the real tables."""
+
+import time
+
+import psycopg2
+import pytest
+from fastapi.testclient import TestClient
+from pipeline_factory_api import metrics
+from pipeline_factory_api.database import URL_VAR
+from pipeline_factory_api.main import app
+from pipeline_factory_api.routes import metrics as route
+
+client = TestClient(app)
+GITHUB_RUN = "https://github.com/o/r/actions/runs/"
+NAME = "cms_medicare_ncd"  # has an ingest and a transform, and no export
+
+
+def get(name: str = NAME) -> dict:
+    response = client.get(f"/api/pipelines/{name}/metrics")
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_no_results_yet(results):
+    results.run("ingest", pipeline="hugging_face")
+    results.run("tests", pipeline="hugging_face")
+    assert get() == {
+        "problem": None,
+        "cost": {"run": None, "newer": None, "last_saved_at": None},
+        "coverage": {"run": None, "newer": None},
+        "can_run": [],
+    }
+
+
+def test_an_unknown_pipeline_is_not_found(results):
+    assert client.get("/api/pipelines/nope/metrics").status_code == 404
+
+
+def test_the_steps_of_one_run_add_up(results):
+    results.run("ingest", cost_usd=0.25)
+    results.run("transform", hours=1, cost_usd=0.5, full_run=True)
+    cost = get()["cost"]
+    assert cost["run"] == {
+        "env": "dev",
+        "started_at": "2027-01-02T00:00:00Z",
+        "full_run": True,
+        "actions_url": f"{GITHUB_RUN}1",
+        "steps": [
+            {"step": "ingest", "status": "passed", "cost_usd": 0.25},
+            {"step": "transform", "status": "passed", "cost_usd": 0.5},
+        ],
+        "missing": [],
+        "total_usd": 0.75,
+    }
+    assert cost["newer"] is None
+    assert cost["last_saved_at"] == "2027-01-02T01:00:00Z"
+
+
+def test_nothing_billed_is_not_the_same_as_unknown(results):
+    results.run("ingest", cost_usd=0)
+    results.run("transform", cost_usd=0)
+    assert get()["cost"]["run"]["total_usd"] == 0
+    results.run("ingest", 2, cost_usd=0)
+    results.run("transform", 2, cost_usd=None)
+    cost = get()["cost"]
+    assert cost["run"]["actions_url"] == f"{GITHUB_RUN}1"
+    assert [step["cost_usd"] for step in cost["newer"]["steps"]] == [0, None]
+    assert cost["newer"]["total_usd"] is None
+
+
+@pytest.mark.parametrize(
+    "transform", [None, {"status": "failed", "cost_usd": 1}, {"cost_usd": None}]
+)
+def test_an_incomplete_run_has_no_total(results, transform):
+    results.run("ingest", cost_usd=1)
+    if transform:
+        results.run("transform", **transform)
+    run = get()["cost"]["run"]
+    assert run["total_usd"] is None
+    assert run["missing"] == ([] if transform else ["transform"])
+
+
+def test_steps_of_different_runs_never_add_up(results):
+    results.run("ingest", 1, cost_usd=1)
+    results.run("transform", 2, cost_usd=1)
+    cost = get()["cost"]
+    assert (cost["run"]["missing"], cost["newer"]) == (["ingest"], None)
+    assert cost["run"]["total_usd"] is None
+
+
+def test_a_rerun_replaces_the_step_that_failed(results):
+    results.run("ingest", cost_usd=1)
+    results.run("transform", hours=1, status="failed", cost_usd=4)
+    results.run("transform", hours=2, attempt=2, cost_usd=2)
+    run = get()["cost"]["run"]
+    assert [step["status"] for step in run["steps"]] == ["passed", "passed"]
+    assert run["total_usd"] == 3
+
+
+def test_prd_is_shown_if_it_has_any_results(results):
+    for step in ("ingest", "transform"):
+        results.run(step, 1, env="prd", cost_usd=1)
+        results.run(step, 2, cost_usd=5)
+    cost = get()["cost"]
+    assert (cost["run"]["env"], cost["run"]["total_usd"], cost["newer"]) == ("prd", 2, None)
+    # A dev run that the button started still counts as saved.
+    assert cost["last_saved_at"] == "2027-01-03T00:00:00Z"
+
+
+def test_coverage_is_from_the_last_run_that_measured_it(results):
+    results.coverage(1, lines_total=10)
+    given = {"lines_covered": 9, "lines_total": 10, "tests_passed": 5, "tests_failed": 1}
+    models = {"models_total": 4, "models_tested": 3, "keys_tested": 2}
+    results.coverage(2, **given, **models)
+    source = {"started_at": "2027-01-03T00:00:00Z", "actions_url": f"{GITHUB_RUN}2"}
+    assert get()["coverage"] == {"run": given | models | source, "newer": None}
+    results.run("tests", 3, status="failed")
+    assert get()["coverage"] == {
+        "run": given | models | source,
+        "newer": {"started_at": "2027-01-04T00:00:00Z", "actions_url": f"{GITHUB_RUN}3"},
+    }
+
+
+def test_a_first_run_that_measured_nothing_is_not_the_same_as_no_run(results):
+    results.run("tests", status="failed")
+    coverage = get()["coverage"]
+    assert coverage["run"] is None
+    assert coverage["newer"]["actions_url"] == f"{GITHUB_RUN}1"
+
+
+def test_without_the_login_the_page_says_so():
+    found = get()
+    assert found["problem"] == "The app isn't connected to the saved results."
+    assert (found["cost"], found["coverage"]) == (None, None)
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "postgresql://secret-user:secret-pass@127.0.0.1:1/secret-db",  # nothing listens there
+        "postgresql://secret-user:secret pass@[bad",
+        "secret-pass",
+        "sqlite:////secret-folder/none.db",
+    ],
+)
+def test_a_problem_never_shows_or_logs_the_login(monkeypatch, caplog, capfd, url):
+    monkeypatch.setenv(URL_VAR, url)
+    found = get()
+    assert found["problem"] == "The saved results can't be reached right now."
+    output = capfd.readouterr()
+    text = f"{found}{caplog.text}{output.out}{output.err}"
+    assert "secret" not in text and "127.0.0.1" not in text
+    assert client.get("/api/pipelines").status_code == 200
+
+
+def test_a_slow_database_does_not_hold_up_the_page(monkeypatch):
+    monkeypatch.setattr(route, "READ_SECONDS", 0.05)
+    monkeypatch.setattr(metrics, "read", lambda *_: time.sleep(0.5))
+    assert get()["problem"] == "The saved results took too long to load."
+
+
+@pytest.mark.parametrize(
+    ("given", "used"),
+    [("", "require"), ("?sslmode=disable", "require"), ("?sslmode=verify-full", "verify-full")],
+)
+def test_the_connection_is_encrypted_read_only_and_short(monkeypatch, given, used):
+    asked, settings = {}, {}
+
+    class Stop(Exception):
+        pass
+
+    class Connection:
+        def set_session(self, **options):
+            settings.update(options)
+            raise Stop
+
+        def close(self):
+            settings["closed"] = True
+
+    def connect(**options):
+        asked.update(options)
+        return Connection()
+
+    monkeypatch.setattr(psycopg2, "connect", connect)
+    monkeypatch.setenv(URL_VAR, f"postgresql://u:p@host:6543/postgres{given}")
+    get()
+    assert (asked["sslmode"], asked["port"]) == (used, "6543")
+    assert asked["connect_timeout"] <= 5
+    assert settings == {"readonly": True, "closed": True}
