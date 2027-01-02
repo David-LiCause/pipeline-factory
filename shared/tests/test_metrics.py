@@ -122,8 +122,9 @@ def test_the_table_is_ready_to_paste(monkeypatch, capsys):
         "| --- | --- | --- | --- |",
         "| **Python coverage** | shared/tests ['shared'] | | |",
     ]
-    with pytest.raises(SystemExit):
-        metrics.main(["nope"])
+    for args in (["nope"], [], ["--save", "shared"]):
+        with pytest.raises(SystemExit):
+            metrics.main(args)
 
 
 def test_coverage_leaves_out_the_tests():
@@ -131,3 +132,20 @@ def test_coverage_leaves_out_the_tests():
     folder = "pipelines/cms_medicare_ncd"
     result = metrics.python_coverage(f"{folder}/tests", [f"{folder}/ingest"])
     assert result.endswith("lines") and not result.startswith("0%")
+
+
+def test_passed_failed_and_crashed_tests_are_counted(tmp_path):
+    (tmp_path / "test_some.py").write_text(
+        "import pytest\n"
+        "def test_good(): pass\n"
+        "def test_bad(): assert False\n"
+        "def test_crash(missing_fixture): pass\n"
+        "@pytest.mark.skip\n"
+        "def test_skipped(): pass\n"
+    )
+    found = metrics.run_tests(str(tmp_path), ["pipelines/cms_medicare_ncd/ingest"])
+    assert (found.passed, found.failed) == (1, 2)
+    assert found.lines_total > 0
+    assert "test_bad" in found.problem
+    with pytest.raises(SystemExit, match="failed"):
+        metrics.python_coverage(str(tmp_path), ["pipelines/cms_medicare_ncd/ingest"])

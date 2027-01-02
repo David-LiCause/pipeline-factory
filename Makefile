@@ -13,8 +13,8 @@
 #   ignore=a,b leaves out more columns
 
 .PHONY: unit-tests lint ruff-check ruff-format pytest dbt-checks dbt-parse sql-style \
-	conformance-tests metrics compare run-ingest run-transform run-export run-pipeline \
-	integration-tests app
+	conformance-tests web-checks metrics save-metrics compare run-ingest run-transform run-export \
+	run-pipeline integration-tests app
 
 # Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
 # shared.run checks them all, including whether prd is allowed.
@@ -24,7 +24,7 @@ run = uv run python -m shared.run $(1) "$${name:?Add name=<pipeline>}" --env $(2
 # Checks. None of them connect to Google Cloud. Add -k to see every failure, not only the first.
 # Each part of unit-tests is its own check on a pull request, so it has to work alone.
 
-unit-tests: lint pytest dbt-checks conformance-tests ## Every check a pull request must pass
+unit-tests: lint pytest dbt-checks conformance-tests web-checks ## Every check a pull request must pass
 
 lint: ruff-check ruff-format ## Python style
 
@@ -55,10 +55,17 @@ sql-style:
 conformance-tests: ## Whether every pipeline has the shape that standards/ asks for
 	uv run pytest standards/conformance-tests
 
+web-checks: ## Whether the web app installs, has the right types and builds. Needs Node.js
+	npm --prefix apps/web ci
+	npm --prefix apps/web run build
+
 # For the pull request
 
 metrics: ## What a pipeline's last dev run cost, and how much of it is tested. name=shared works too
 	@uv run python -m shared.metrics "$${name:?Add name=<pipeline>}"
+
+save-metrics: ## Save test coverage for the web app. Only GitHub has the login. All pipelines, or name=
+	@uv run python -m shared.metrics --save $${name:+"$$name"}
 
 compare: ## What a change did to a pipeline's dev tables: columns, row counts and values
 	@uv run python -m shared.compare $${name:+"$$name"} $${since:+--since "$$since"} \

@@ -2488,11 +2488,11 @@ dependencies = [
 [package.dev-dependencies]
 app = [
     { name = "fastapi" },
-    { name = "httpx2" },
     { name = "uvicorn" },
 ]
 dev = [
     { name = "dlt", extra = ["duckdb"] },
+    { name = "httpx2" },
     { name = "marimo" },
     { name = "pandas" },
     { name = "pytest" },
@@ -2512,11 +2512,11 @@ requires-dist = [
 [package.metadata.requires-dev]
 app = [
     { name = "fastapi", specifier = ">=0.170.9" },
-    { name = "httpx2", specifier = ">=2.18.4" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 dev = [
     { name = "dlt", extras = ["duckdb"], specifier = ">=1.34.0" },
+    { name = "httpx2", specifier = ">=2.18.4" },
     { name = "marimo", specifier = ">=0.26.1" },
     { name = "pandas", specifier = ">=3.1.2" },
     { name = "pytest", specifier = ">=9.2.0" },

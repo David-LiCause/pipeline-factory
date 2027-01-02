@@ -2,7 +2,7 @@
 
 | | What it runs | When |
 | --- | --- | --- |
-| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request, as four checks |
+| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request, as five checks |
 | **Dev runs** | `make integration-tests name=<pipeline>`: the real pipeline, in dev | Before merging a change to a pipeline's ingest, transform or export, or to `shared/` |
 | **Data checks** | Row counts, type changes, dbt's tests, source freshness | Part of each step, so every run, in dev and prd |
 
@@ -16,13 +16,14 @@ dev unless told otherwise, and only GitHub Actions on `main` can use prd.
 
 | Command | What it does |
 | --- | --- |
-| `make unit-tests` | `lint`, `pytest`, `dbt-checks` and `conformance-tests`. Each also works alone, and is its own check on a pull request. `-k` shows every failure, not only the first |
+| `make unit-tests` | `lint`, `pytest`, `dbt-checks`, `conformance-tests` and `web-checks`, which needs Node.js. Each also works alone, and is its own check on a pull request. `-k` shows every failure, not only the first |
 | `make run-ingest name=<pipeline>` | Loads the source tables. `limit=3` loads 3 pages into a local file instead |
 | `make run-transform name=<pipeline>` | Builds and tests the dbt models |
 | `make run-export name=<pipeline>` | Sends the marts somewhere else |
 | `make run-pipeline name=<pipeline>` | All three, in order |
 | `make integration-tests name=<pipeline>` | The same, always in dev. `step=ingest` runs one step, and `twice=1` runs it again |
 | `make metrics name=<pipeline>` | Cost and test coverage, for the pull request |
+| `make save-metrics` | Saves every pipeline's test coverage. `name=<pipeline>` saves one. [Only for GitHub](#saved-results) |
 | `make compare name=<pipeline> since=<time>` | What changed in its dev tables since then. See [below](#before-and-after) |
 | `make app` | Starts the web app on this machine, with no login needed. Ctrl+C stops it |
 
@@ -75,6 +76,16 @@ README. For anything not run, write "Not run: <why>".
 | **Keys tested** | dbt models and snapshots with a key tested as unique and not null |
 
 No targets are set yet, so "Target" is usually "None". For `shared/`, `make metrics name=shared` shows Python coverage only.
+
+### Saved results
+
+GitHub saves results from `main` to Supabase, for the web app. Nothing is saved from a laptop.
+
+- **Cost:** the `run-` workflows save each step's status, time and cost, in dev and prd, even if the step fails. If saving
+  fails, the run only prints a warning.
+- **Coverage:** `save-metrics.yml` saves it on each merge to `main`.
+- **An unmerged branch's export isn't saved,** because its code must not get the login. The login is in the `metrics`
+  environment on GitHub, which only `main` can use.
 
 ## Logs
 

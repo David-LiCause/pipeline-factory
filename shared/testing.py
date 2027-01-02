@@ -24,6 +24,7 @@ def no_cloud(tmp_path, monkeypatch):
         "GCP_PROJECT_ID",
         "GCP_BUCKET",
         "SUPABASE_DB_URL",
+        "METRICS_WRITE_DATABASE_URL",
     ):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(command_line, "load_dotenv", lambda *args: None)

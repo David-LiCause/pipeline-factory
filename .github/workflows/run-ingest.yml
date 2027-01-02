@@ -38,6 +38,8 @@ on:
         required: true
       GCP_LOGIN_PROVIDER:
         required: true
+      METRICS_WRITE_DATABASE_URL: # only in the `metrics` environment, but each caller still has to name it
+        required: true
       HF_TOKEN:
         required: false
 
@@ -62,6 +64,9 @@ jobs:
     name: Ingest
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Holds the login that saves the run's cost. Only main can use it, and an empty name means no
+    # environment, so a run anywhere else gets as far as the clear error below.
+    environment: ${{ github.ref == 'refs/heads/main' && 'metrics' || '' }}
     steps:
       - name: Stop unless this is main
         if: github.ref != 'refs/heads/main'
@@ -84,5 +89,6 @@ jobs:
           full: ${{ inputs.full && '1' || '' }}
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
           GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+          METRICS_WRITE_DATABASE_URL: ${{ secrets.METRICS_WRITE_DATABASE_URL }}
           # Only the pipeline that uses a login gets it, because a run by hand can see them all.
           HF_TOKEN: ${{ inputs.name == 'hugging_face' && secrets.HF_TOKEN || '' }}

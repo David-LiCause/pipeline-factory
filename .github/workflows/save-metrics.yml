@@ -1,0 +1,41 @@
+# Saves each pipeline's test coverage to Supabase, for the web app to show. It doesn't run a pipeline or
+# need Google Cloud: run-ingest.yml, run-transform.yml and run-export.yml save what a run cost.
+# Runs on each merge to main, or by hand for one pipeline:
+#   gh workflow run save-metrics.yml -f name=cms_medicare_ncd
+#
+# It's separate from unit-tests.yml, which pull requests use, so a problem with Supabase can't block
+# them and their code can't reach the database. It fails if the tests do, or if nothing was saved.
+name: Save metrics
+run-name: "Save metrics: ${{ inputs.name || 'all pipelines' }}"
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      name:
+        description: A folder in pipelines/. Leave it empty for all of them
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+env:
+  UV_LOCKED: "1" # fail if uv.lock is out of date, rather than updating it
+
+jobs:
+  save:
+    name: Save test coverage
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: metrics # holds the login. Only main can use it, so GitHub refuses other branches
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: make save-metrics
+        env: # inputs go here, never in the command, so they can't run code
+          name: ${{ inputs.name }}
+          METRICS_WRITE_DATABASE_URL: ${{ secrets.METRICS_WRITE_DATABASE_URL }}

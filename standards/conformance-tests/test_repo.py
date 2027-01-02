@@ -22,6 +22,7 @@ CHECKS = {  # each job in unit-tests.yml, and the part of `make unit-tests` that
     "Unit tests": "pytest",
     "Conformance tests": "conformance-tests",
     "dbt checks": "dbt-checks",
+    "Web app": "web-checks",
 }
 PARTS_OF_CHECKS = {"ruff-check", "ruff-format", "dbt-parse", "sql-style"}
 # standards/docs/testing.md says why these have no partner.
@@ -130,6 +131,52 @@ def test_a_run_started_by_hand_always_uses_dev(step):
     for name, secret in called["secrets"].items():
         if secret["required"] == "false":  # a login that only one pipeline uses
             assert all(v[name].startswith(ONE_PIPELINE) for v in given if name in v)
+
+
+def test_each_called_workflow_gets_every_secret_it_requires():
+    for name, workflow in WORKFLOWS.items():
+        for job in workflow["jobs"].values():
+            if "uses" not in job:
+                continue
+            accepted = WORKFLOWS[job["uses"].rsplit("/", 1)[-1]]["on"]["workflow_call"] or {}
+            secrets = accepted.get("secrets", {})
+            required = {key for key, secret in secrets.items() if secret["required"] == "true"}
+            assert required <= set(job.get("secrets", {})), name
+
+
+def test_unmerged_code_cannot_get_the_login_that_saves_metrics():
+    login = "METRICS_WRITE_DATABASE_URL"
+    secret = f"secrets.{login}"
+    on_main = "github.ref == 'refs/heads/main'"
+    # GitHub only gives the login to a job that names this environment, which only main can use. A
+    # tested branch's export also starts from main, so that job must not name it.
+    environments = {
+        "run-ingest.yml": f"${{{{ {on_main} && 'metrics' || '' }}}}",
+        "run-transform.yml": f"${{{{ {on_main} && 'metrics' || '' }}}}",
+        "run-export.yml": f"${{{{ {on_main} && inputs.branch == '' && 'metrics' || '' }}}}",
+        "save-metrics.yml": "metrics",
+    }
+    values = dict.fromkeys(environments, f"${{{{ {secret} }}}}")
+    values["run-export.yml"] = f"${{{{ inputs.branch == '' && {secret} || '' }}}}"
+    for name, workflow in WORKFLOWS.items():
+        uses = 0
+        for job in workflow["jobs"].values():
+            if "metrics" in json.dumps(job.get("environment", "")):
+                assert job["environment"] == environments[name], name
+            if login in job.get("secrets", {}):  # its caller only passes on the name
+                assert job["secrets"][login] == f"${{{{ {secret} }}}}", name
+                uses += 1
+            for step in job.get("steps", []):
+                if login in step.get("env", {}):
+                    assert job["environment"] == environments[name], name
+                    assert step["env"][login] == values[name], name
+                    assert step["run"].startswith("make "), name
+                    uses += 1
+        assert json.dumps(workflow).count(secret) == uses, f"{name} uses the login elsewhere"
+        assert (name in environments) <= (uses == 1), name
+    triggers = WORKFLOWS["save-metrics.yml"]["on"]
+    assert set(triggers) == {"push", "workflow_dispatch"}
+    assert triggers["push"] == {"branches": ["main"]}
 
 
 def test_only_the_gate_runs_from_main_on_a_pull_request():

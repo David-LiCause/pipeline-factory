@@ -31,7 +31,8 @@ infrastructure/         Terraform. Only the owner changes it
 
 ## Setup
 
-1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync`.
+1. Install [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 22 or newer, then run `uv sync`. Cloud
+   sessions need both too.
 2. Copy `.env.example` to `.env` and fill it in.
 3. Run `gcloud auth application-default login`. Your Google account needs permission to act as the agent service account.
 4. Try it: `make run-pipeline name=cms_medicare_ncd` runs a whole pipeline in dev.

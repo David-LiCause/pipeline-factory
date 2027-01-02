@@ -42,6 +42,8 @@ on:
         required: true
       GCP_LOGIN_PROVIDER:
         required: true
+      METRICS_WRITE_DATABASE_URL: # only in the `metrics` environment, but each caller still has to name it
+        required: true
 
 # Started by hand, it waits for other dev runs of the same pipeline. When another workflow calls it, that
 # one is already holding the place in the queue, and waiting for the same place would never end.
@@ -64,6 +66,9 @@ jobs:
     name: Transform
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    # Holds the login that saves the run's cost. Only main can use it, and an empty name means no
+    # environment, so a run anywhere else gets as far as the clear error below.
+    environment: ${{ github.ref == 'refs/heads/main' && 'metrics' || '' }}
     outputs:
       has_export: ${{ steps.export.outputs.exists }}
     steps:
@@ -88,6 +93,7 @@ jobs:
           full: ${{ inputs.full && '1' || '' }}
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
           GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+          METRICS_WRITE_DATABASE_URL: ${{ secrets.METRICS_WRITE_DATABASE_URL }}
       - name: Look for an export step
         id: export
         env:

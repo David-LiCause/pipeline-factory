@@ -1,0 +1,26 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "web": {
+      "root": "apps/web",
+      "framework": "vite",
+      "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }]
+    },
+    "api": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "apps/api/vercel_app.py",
+      "installCommand": "uv export --frozen --only-group app --no-emit-project -q -o /tmp/requirements.txt && uv pip install -r /tmp/requirements.txt",
+      "functions": {
+        "apps/api/vercel_app.py": {
+          "excludeFiles": "{.agents/**,.claude/**,.github/**,apps/web/**,docs/**,infrastructure/**,notebooks/**,standards/**,**/tests/**,**/pipeline.py,**/*.sql,shared/*/*,shared/checks.py,shared/compare.py,shared/dbt.py,shared/metrics.py,shared/run.py,shared/testing.py}"
+        }
+      }
+    }
+  },
+  "rewrites": [
+    { "source": "/api", "destination": { "service": "api" } },
+    { "source": "/api/(.*)", "destination": { "service": "api" } },
+    { "source": "/(.*)", "destination": { "service": "web" } }
+  ]
+}
