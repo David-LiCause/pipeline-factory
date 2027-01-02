@@ -13,7 +13,7 @@
 #   ignore=a,b leaves out more columns
 
 .PHONY: unit-tests lint ruff-check ruff-format pytest dbt-checks dbt-parse sql-style \
-	conformance-tests metrics compare run-ingest run-transform run-export run-pipeline \
+	conformance-tests metrics save-metrics compare run-ingest run-transform run-export run-pipeline \
 	integration-tests app
 
 # Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
@@ -59,6 +59,9 @@ conformance-tests: ## Whether every pipeline has the shape that standards/ asks 
 
 metrics: ## What a pipeline's last dev run cost, and how much of it is tested. name=shared works too
 	@uv run python -m shared.metrics "$${name:?Add name=<pipeline>}"
+
+save-metrics: ## Save test coverage for the web app. Only GitHub has the login. All pipelines, or name=
+	@uv run python -m shared.metrics --save $${name:+"$$name"}
 
 compare: ## What a change did to a pipeline's dev tables: columns, row counts and values
 	@uv run python -m shared.compare $${name:+"$$name"} $${since:+--since "$$since"} \

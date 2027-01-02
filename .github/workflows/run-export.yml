@@ -42,6 +42,8 @@ on:
         required: true
       GCP_LOGIN_PROVIDER:
         required: true
+      METRICS_WRITE_DATABASE_URL: # only in the `metrics` environment, but each caller still has to name it
+        required: true
       SUPABASE_DB_URL:
         required: false
 
@@ -66,6 +68,9 @@ jobs:
     name: Export
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Holds the login that saves the run's cost. Only main can use it. An unmerged branch's code never
+    # gets it, so those runs aren't saved. An empty name means no environment.
+    environment: ${{ github.ref == 'refs/heads/main' && inputs.branch == '' && 'metrics' || '' }}
     steps:
       - name: Stop unless this is main
         if: github.ref != 'refs/heads/main'
@@ -97,6 +102,7 @@ jobs:
           full: ${{ inputs.full && '1' || '' }}
           GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
           GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+          METRICS_WRITE_DATABASE_URL: ${{ inputs.branch == '' && secrets.METRICS_WRITE_DATABASE_URL || '' }}
           # Only the pipeline that uses a login gets it, because a run by hand can see them all. A branch
           # gets it too, because a new export isn't listed here until it's merged.
           SUPABASE_DB_URL: ${{ (inputs.name == 'clinicaltrials_gov' || inputs.branch != '') && secrets.SUPABASE_DB_URL || '' }}

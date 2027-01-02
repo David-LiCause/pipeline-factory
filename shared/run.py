@@ -14,7 +14,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from shared import dbt
+from shared import dbt, results
 from shared.settings import LOCAL_DIR, ROOT, Run, check_prd_allowed
 
 STEPS = ["ingest", "transform", "export"]
@@ -59,18 +59,27 @@ def save_run(step: str, run: Run, started: datetime | None) -> None:
     runs_file(run.name).write_text(json.dumps(record, indent=2))
 
 
-def run_step(step: str, run: Run) -> None:
-    """Errors propagate, so a failure exits non-zero and later steps don't run."""
+def run_step(step: str, run: Run, login: str = "") -> None:
+    """Errors propagate, so a failure exits non-zero and later steps don't run.
+
+    With the login for the metrics database, the step's result is saved there, even if it fails.
+    """
     target = "a local DuckDB file" if run.limit else run.env
     print(f"{run.name}: {step} in {target}", flush=True)
     save_run(step, run, None)
     clock, started = time.monotonic(), datetime.now(UTC)
-    if step == "transform":
-        dbt.run(run)
-    else:
-        importlib.import_module(f"pipelines.{run.name}.{step}").run(run)
-    print(f"{run.name}: {step} finished in {time.monotonic() - clock:.0f}s", flush=True)
-    save_run(step, run, started)
+    passed = False
+    try:
+        if step == "transform":
+            dbt.run(run)
+        else:
+            importlib.import_module(f"pipelines.{run.name}.{step}").run(run)
+        passed = True
+        print(f"{run.name}: {step} finished in {time.monotonic() - clock:.0f}s", flush=True)
+        save_run(step, run, started)
+    finally:
+        seconds = time.monotonic() - clock
+        results.save_step(login, step, run, passed=passed, started=started, seconds=seconds)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -100,8 +109,9 @@ def main(argv: list[str] | None = None) -> None:
     load_dotenv(ROOT / ".env")
 
     run = Run(args.name, args.env, args.full, args.limit)
+    login = results.take_login()
     for step in steps:
-        run_step(step, run)
+        run_step(step, run, login)
 
 
 if __name__ == "__main__":
