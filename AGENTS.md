@@ -13,7 +13,7 @@ shared/                 code every pipeline uses
   clients/              BigQuery, Cloud Storage and Supabase
   *.py                  the command line, settings, data checks, dbt runner, metrics, compare and test fixtures
   tests/                tests of the shared code
-apps/                   the web app. Only a placeholder for now
+apps/                   the web app: the frontend, its API and the metrics database
 standards/              how to build a pipeline: docs, templates and conformance tests
 notebooks/<pipeline>/   marimo notebooks for exploring data
 infrastructure/         Terraform. Only the owner changes it
@@ -53,6 +53,7 @@ make run-ingest name=<pipeline> limit=3                # a small load into a loc
 make integration-tests name=<pipeline> twice=1         # run it in dev twice, to check for duplicates
 make metrics name=<pipeline>                           # cost and test coverage, for the pull request
 make compare name=<pipeline> since=<time>              # what a change did to its dev tables
+make app                                               # the web app. First time: npm --prefix apps/web ci
 uv run python standards/templates/new_pipeline.py <name> --add <readme|ingest|transform|export|schedule>
 ```
 

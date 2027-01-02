@@ -8,68 +8,66 @@ web
 
 ## Users
 
-- **Primary: a hiring manager who is skimming.** They open the hosted app to judge the quality of the work, often with little time and no knowledge of the repo. They need to see quickly what workflow-factory is, what makes it different, and that it works.
-- **Secondary: the maintainer.** They check each workflow's, component's and client's tests, evals and costs, and start new runs from a local copy of the app.
+- **Primary: a hiring manager who is skimming.** They open the app to judge the quality of the work, often with little time and no knowledge of the repo. They need to see quickly what Pipeline Factory is, what makes it different, and that it works.
+- **Secondary: the maintainer.** They check each pipeline's status, README and data flow from a local copy of the app.
 
 ## Product Purpose
 
-Workflow-factory is a software factory for building LangGraph workflows from reusable components and clients. The app shows what the factory has built and how well each part performs.
+Pipeline Factory is a personal software factory for building data pipelines with dlt, dbt and BigQuery. The app shows how the factory works and what it has built.
 
 It succeeds when a hiring manager leaves understanding how human review is kept narrow, and convinced that this is a real, working software factory.
 
 ## Positioning
 
-1. **Narrow human review (first priority).** AI builds and maintains the code and tests. People review only product intent, eval metrics, cost metrics and test coverage, and approve changes to the files that define the project structure.
-2. **Proven by results (second priority).** The app shows actual test, eval and cost results, which demonstrate that the factory is live and working.
+1. **Narrow human review (first priority).** People review each pipeline's README, which holds its intent, data flow and business rules, and its cost and test coverage metrics. AI builds and maintains the code and tests.
+2. **Proven by real pipelines (second priority).** The app shows each pipeline as it is, including what isn't built or approved yet. Cost and test coverage results will be added.
 
 ## Operating Context
 
-- The hosted site is at [workflow-factory.davidlicause.com](https://workflow-factory.davidlicause.com). It is read-only and shows the latest results saved from `main`.
-- The maintainer runs the app locally with `make app`. Run buttons start GitHub Actions jobs and work only when `ALLOW_TEST_RUNS=1`.
-- The development process has three steps: a human defines the scope, AI completes the scoped work and opens a pull request, and a human reviews and merges it.
-- A separate personal site is planned. It will link to the app and share its style, but it is outside the scope of this file.
+- The app runs locally with `make app`. It isn't hosted yet.
+- It reads the pipelines' READMEs from the repo, and needs no login.
+- The development process has four steps: a person defines the intent, AI builds the ingest step and explores the data, a person defines the business rules, and AI builds the transform and export steps. Each step ends in a pull request, which a person reviews and merges.
 
 ## Capabilities and Constraints
 
 **Built**
-- **Main page:** one scrolling page with an overview (description, an animated graphic of the factory, development process with its human and AI scope, and how it works), then sections for workflows, workflow components and workflow clients, which the menu groups under Library. It is the landing page.
-- **Workflows and Components:** each item has Docs, Unit tests, Integration tests, Evals and Cost metrics.
-- **Clients:** each item has Docs, Unit tests and Integration tests. Clients have no evals or cost metrics.
-- **Metrics:** evals and costs show the latest result beside its target.
+- **Main page:** one scrolling page with an overview (description, human review scope and how it works), then a card for each pipeline. It is the landing page.
+- **Pipeline pages:** purpose, status, schedule and a link to GitHub, then two tabs: README and Data flow.
 
 **Planned, not built**
-- Workflow run history, a record of the factory's contributions, and a drag-and-drop workflow builder.
+- Hosting, for anyone to read.
+- Saving the cost and test coverage of each pipeline, and a tab for each: Cost metrics and Test coverage. Their run buttons will only work locally.
+- An animated graphic of the factory on the main page.
 
 **Constraints**
-- Existing workflow, component and client pages, and their tabs, keep their structure.
-- Runs other than unit tests can cost money, so the app asks before starting them.
-- The stack is React, Vite, TypeScript and Tailwind with Tremor components, plus a FastAPI backend, hosted on Vercel.
+- The app never starts a prd run, changes a schedule or shows a pipeline's data.
+- The stack is React, Vite, TypeScript and Tailwind with Tremor components, plus a FastAPI backend.
 
 **Terms**
-- **Workflow:** a LangGraph graph that calls components and clients.
-- **Component:** reusable logic for a single workflow node.
-- **Client:** a reusable connection to an outside system, such as an LLM or database.
+- **Pipeline:** loads data from one or more sources, models it in BigQuery and, if needed, sends it somewhere else.
+- **Ingest:** the step that loads raw data into BigQuery, with dlt.
+- **Transform:** the step that cleans, tests and models the data inside BigQuery, with dbt.
+- **Export:** the optional step that delivers the finished tables to where they're needed, with dlt.
 
 ## Brand Commitments
 
-- The app shows its name as Workflow Factory; the repo is `workflow-factory`.
-- The agreed visual direction is in `project-docs/frontend-design.md` (git-ignored, so only on the maintainer's machine). Items marked *(proposed)* there are not agreed yet.
+- The app shows its name as Pipeline Factory; the repo is `pipeline-factory`.
+- The visual direction is in `DESIGN.md`.
 
 ## Evidence on Hand
 
-- Saved test, coverage, eval and cost results, served by the app's API.
-- Workflow, component and client READMEs, including metric targets and workflow graphs.
+- Pipeline READMEs, including their status, open questions and data flow.
 - The human and AI scope diagram: `docs/images/human-vs-ai-scope.svg`.
 - The factory's process, described in the root `README.md`, and its public record of issues and pull requests on GitHub.
 
-No testimonials, customers, adoption figures or time-saved figures have been supplied. Do not invent them.
+There are no saved cost or test coverage results yet. No testimonials, customers, adoption figures or time-saved figures have been supplied. Do not invent them.
 
 ## Product Principles
 
-1. **Clear to a skimmer.** The main point and key results make sense without reading the docs.
+1. **Clear to a skimmer.** The main point makes sense without reading the docs.
 2. **Explain the review boundary first.** Show what people review and what AI handles before going into technical detail.
-3. **Prove it with real results.** Use only actual numbers, and show missed targets and missing results honestly.
-4. **Keep the detail within reach.** A reader who wants more can get from a summary to the tests, evals, costs and docs behind it.
+3. **Prove it with what's real.** Use only actual numbers, and show unapproved pipelines and missing results honestly.
+4. **Keep the detail within reach.** A reader who wants more can get from a summary to the README, data flow and code behind it.
 
 ## Accessibility & Inclusion
 

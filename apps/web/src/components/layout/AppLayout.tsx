@@ -1,7 +1,7 @@
 // App shell: a fixed sidebar with the name and links to the parts of the main page (a top bar on
 // narrow screens), then the page.
 
-import { RiBookOpenLine, RiHome5Line, type RemixiconComponentType } from "@remixicon/react"
+import { RiHome5Line, type RemixiconComponentType } from "@remixicon/react"
 import { useLayoutEffect } from "react"
 import { Link, Outlet, useLocation, useNavigationType } from "react-router"
 
@@ -15,11 +15,10 @@ interface NavItem {
   icon: RemixiconComponentType
 }
 
-const overview: NavItem = { id: "overview", name: "Overview", icon: RiHome5Line }
-const lists: NavItem[] = [
+const items: NavItem[] = [
+  { id: "overview", name: "Overview", icon: RiHome5Line },
   { id: "pipelines", name: "Pipelines", icon: pipelineIcon },
 ]
-const items = [overview, ...lists]
 const sectionIds = items.map((item) => item.id)
 
 function NavLink({ item, current }: { item: NavItem; current: boolean }) {
@@ -53,12 +52,12 @@ export function AppLayout() {
   const navigationType = useNavigationType()
   const isMain = pathname === "/"
   const section = useCurrentSection(sectionIds, isMain)
-  // A record's page belongs to its list: /pipelines/<name> is under Pipelines.
+  // A pipeline's page belongs to the list: /pipelines/<name> is under Pipelines.
   const current = isMain ? section : pathname.split("/")[1]
 
   const topBar = useCurrentInView(current)
 
-  // A record's page opens at its top. The main page does its own scrolling.
+  // A pipeline's page opens at its top. The main page does its own scrolling.
   useLayoutEffect(() => {
     if (!isMain && navigationType !== "POP") window.scrollTo({ top: 0, behavior: "instant" })
   }, [pathname, isMain, navigationType])
@@ -72,25 +71,16 @@ export function AppLayout() {
         </div>
         <nav aria-label="Main">
           <ul role="list" className="space-y-0.5">
-            <li>
-              <NavLink item={overview} current={current === overview.id} />
-            </li>
-            <li>
-              {/* Library only groups the lists: the page has no such section, so it opens the first. */}
-              <NavLink item={{ id: lists[0].id, name: "Library", icon: RiBookOpenLine }} current={false} />
-              <ul role="list" className="mt-0.5 space-y-0.5 pl-4">
-                {lists.map((item) => (
-                  <li key={item.id}>
-                    <NavLink item={item} current={current === item.id} />
-                  </li>
-                ))}
-              </ul>
-            </li>
+            {items.map((item) => (
+              <li key={item.id}>
+                <NavLink item={item} current={current === item.id} />
+              </li>
+            ))}
           </ul>
         </nav>
       </aside>
 
-      {/* Top bar (below lg), without Library. The links scroll sideways when they don't fit. */}
+      {/* Top bar (below lg). The links scroll sideways when they don't fit. */}
       <header className="sticky top-0 z-40 flex flex-col gap-2 border-b border-rule bg-ground px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-8 lg:hidden">
         <Logo />
         <nav ref={topBar} aria-label="Main" className="-mx-4 overflow-x-auto px-2 sm:mx-0 sm:px-0">

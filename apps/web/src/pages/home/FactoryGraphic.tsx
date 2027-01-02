@@ -1,5 +1,5 @@
-// The overview's animated graphic: how a workflow gets built, as a small factory. factoryScene.ts
-// draws it.
+// An animated graphic for the overview, as a small factory. factoryScene.ts draws it. Not on the page
+// yet: it still shows Workflow Factory's process, and has to be redrawn for pipelines first.
 
 import { RiPauseLine, RiPlayLine } from "@remixicon/react"
 import { useEffect, useRef, useState } from "react"

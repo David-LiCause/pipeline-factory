@@ -122,22 +122,18 @@ components:
 
 # Design System: Pipeline Factory
 
-<!-- Target design, agreed before implementation. The app's code does not match it yet. Do not take colors, type or components from the old UI. Once the restyle is built, re-run /impeccable document to record what shipped. -->
-
 ## Overview
 
 Pipeline Factory looks like a well-made report: near-white pages, black text, thin borders and lots of space. Color is rare and always means something. The design works first for a hiring manager who is skimming, so headings are clear, key numbers come first and decoration is minimal.
 
 [Evidence](https://evidence.dev/) is the main reference. When this file doesn't cover something, follow Evidence's look, but not its sales-page layout. The tinted metric cards come from [Steep](https://steep.app/), without its serif headlines, line illustrations or large soft corners. Full-width visuals come from [Wattenberger 2019](https://2019.wattenberger.com/).
 
-This is a replacement for the app's earlier indigo style, not an adjustment of it. The app's pages, tabs and functions stay; its old look carries no weight.
-
 **Key characteristics:**
 - Near-white pages with white panels and 1px borders
 - One sans family at medium weight, with large headlines on the main page
 - Three pale tints, one each for ingest, transform and export
 - Ink, not a brand color, for buttons, links and focus rings
-- Flat, still pages; light only
+- Flat pages, still apart from the main page's scroll motion; light only
 
 ## Colors
 
@@ -166,7 +162,7 @@ Use tints on metric cards, type tags, type icons and the first series in a chart
 
 ### Review scope
 
-The review scope graphic in Development process colors by who does the work, not by type. The colors are the same in its Workflow, Component and Client frames.
+The review scope graphic on the main page colors by who does the work, not by type.
 
 - **Human scope:** light green, used only here. **AI scope:** the ingest blue. In this graphic, blue means AI, not ingest, and green does not mean pass.
 - Always with the label and icon, so color never carries the meaning alone.
@@ -205,23 +201,32 @@ The review scope graphic in Development process colors by who does the work, not
 
 ## Layout
 
-- **App structure:** one scrolling main page, plus a page for each workflow, component and client.
-- **Sidebar:** links to the main page's sections: Overview, then Library with Workflows, Workflow components and Workflow clients indented under it. Library is only a menu group: it opens Workflows and is never highlighted. Narrow screens use a top bar without Library, whose links scroll sideways when they don't fit.
-- **Lists:** record cards in a grid, as sections of the main page.
-- **Detail pages:** the name, its description, then a secondary "View on GitHub" button with the GitHub icon, which opens the record's folder on the public repo's `main` branch in a new tab. Then the tabs, whose results are in plain white tables, not metric cards.
+- **App structure:** one scrolling main page, plus a page for each pipeline.
+- **Sidebar:** links to the main page's sections, Overview and Pipelines. A pipeline's page highlights Pipelines. Narrow screens use a top bar with the same links, which scroll sideways when they don't fit.
+- **Lists:** record cards in a grid, as a section of the main page.
+- **Detail pages:** the name, its purpose, its status and schedule, then a secondary "View on GitHub" button with the GitHub icon, which opens the pipeline's folder on the public repo's `main` branch in a new tab. Then the tabs.
 - **Spacing:** 16px between cards, 20 to 24px inside them, 48px between sections on working pages, and at least 96px between sections on the main page.
 
 **Main page.** The app's landing page, top to bottom:
 1. Overview: the name as the headline, with a description of one or two short sentences. The tone is plain and matter-of-fact, not a sales pitch.
-2. The overview graphic: an animated factory (see Overview graphic), at 70% of the content column's width, and never under 576px on desktop. The island's left corner, not the canvas, sits on the indent (see below). Below 1024px it is full width.
-3. Development process, then How it works, both from the root README. Each has a section title and a short intro. Development process is then the review scope graphic: a frame each for Workflow, Component and Client, holding a green Human scope box (solid dots) and a blue AI scope box (hollow dots), always labelled. It is 80% of the content column's width; on phones it is full width. The two scopes sit side by side in a frame, and stack where the frame is under 384px. How it works is plain text in a 560px column, written as instructions, never in the first person: three numbered steps down a thin vertical line, each a title, one sentence, then three short bullets underneath. No cards or columns. **Indent:** headings and intros start at the column's left edge. The overview graphic, review scope graphic and steps share one left edge, 40px in from it. Below 1024px the overview graphic is full width, and the other two are 32px in on tablets and not indented on phones.
-4. Workflows, Workflow components and Workflow clients, each a grid of record cards.
+2. Human review scope, then How it works, both from the root README. Each has a section title and a short intro.
+   - **Human review scope** is the review scope graphic: one Pipeline frame, holding a green Human scope box and a blue AI scope box, always labelled. Human scope has solid dots, with hollow dots for the parts of the README, and AI scope has hollow dots. It says the same as `docs/images/human-vs-ai-scope.svg`: change both together. It is 80% of the content column's width, and full width on phones. The two scopes sit side by side, and stack where the frame is under 384px.
+   - **How it works** is plain text in a 560px column, never in the first person: four numbered steps down a thin vertical line, each a title that says whether a human or AI does it, one sentence, then three short bullets underneath. No cards or columns.
+   - **Indent:** headings and intros start at the column's left edge. The graphic and steps share one left edge, 40px in from it. They are 32px in on tablets and not indented on phones.
+3. Pipelines, a grid of record cards.
+
+The overview graphic isn't on the page yet (see Overview graphic).
 
 ## Elevation & Depth
 
 Flat. Borders and small changes in background separate things. Cards have no shadow. Only things that float, such as menus and tooltips, have a light shadow.
 
-**Motion:** on the main page, the review scope graphic and the How it works steps arrive one by one as the reader scrolls. Each moves 20px or less and fades in, tied to scroll position. The graphic builds up while it is in the middle of the window: the Workflow frame, its human scope box, that box's items one by one, then its AI scope; next the arrows draw upward; then Component and Client fill in the same way. It is complete before it reaches the top of the window. On phones, each stacked frame builds as it comes into view. A thin line beside the steps fills with ink; as it reaches a step, the step's dot fills, its title and sentence settle, then its bullets arrive one by one. Apart from the overview graphic, nothing else on the main page moves. The steps use only ink and neutrals, and the graphic adds only its green and blue. Animate only opacity and transform: no pinned scenes, scroll-jacking or bounce, and never a layout shift. Working pages stay still apart from hover and loading states. Hover changes a border or background color; nothing lifts or grows. Everything shows in its finished state with reduced motion, in print and in browsers without scroll-driven CSS.
+**Motion:** on the main page, the review scope graphic and the How it works steps arrive one by one as the reader scrolls. Each part moves 20px or less and fades in, tied to scroll position.
+
+- **Review scope graphic:** the frame, the human scope box, its items one by one, then the AI scope. It sits near the top of the page, so it builds early, while it enters from the bottom of the window. Where the page opens with the graphic in view, it is already complete.
+- **Steps:** a thin line beside them fills with ink, and its tip stays near the bottom of the window. As it reaches a step, the step's dot fills, its title and sentence settle, then its bullets arrive one by one.
+
+Nothing else on the main page moves. The steps use only ink and neutrals, and the graphic adds only its green and blue. Animate only opacity and transform: no pinned scenes, scroll-jacking or bounce, and never a layout shift. Working pages stay still apart from hover and loading states. Hover changes a border or background color; nothing lifts or grows. Everything shows in its finished state with reduced motion, in print and in browsers without scroll-driven CSS.
 
 ## Shapes
 
@@ -231,12 +236,10 @@ Flat. Borders and small changes in background separate things. Cards have no sha
 ## Components
 
 - **Metric card:** tinted fill and border. A label at the top, a large value, then one line of detail in the type's quiet color.
-- **Record card:** one pipeline. White with a grey border, a small neutral icon, a name and a short description. The border darkens on hover.
+- **Record card:** one pipeline. White with a grey border, a small neutral icon, a name and a short description. At the foot, a tag for each step that's built, then the status in words: "Building" or "Built", and "Not approved yet" when the README says so. The border darkens on hover.
 - **Table:** no outer box or stripes. Quiet header text, thin lines between rows, and numbers right-aligned in tabular figures.
-- **Tabs:** plain text, with an ink underline on the current tab. Detail pages use this order: README (the default, in capitals), Graph, Evals, Cost metrics, Integration tests, Unit tests. A tab that doesn't apply is left out, not shown empty or disabled.
-- **Evals tab:** "What the evals test", with one general sentence and up to two from the README, and a large ink "Run evals" button at the right. Then a plain table, the same for every workflow and component: metric, what it measures, target, result. Metric names are in words, and results are the largest text in the row (20px), left-aligned, with "Met target", "Missed target" or "No target yet" underneath. When and where the last run happened, its time and its cost are one quiet line below. On phones, each row stacks, with the result at the right and the button full width.
-- **Cost metrics tab:** a title and one or two sentences from the README, with a large ink run button at the right and a note under it: what the button runs, and what the last run cost and took. The whole run's cost appears only there and in the question before a run. Then a plain table, one row per thing paid for (questions, pages, workflow runs), with the cost of 1, 10 and 100, and the target for 1. The measured cost of 1 is the largest figure (20px); the other two are labelled as estimates. $0 reads "Free", and a missing target "No target yet". A warning in the attention color says when tests failed or a run had errors. On phones, each row becomes a short list.
-- **Integration tests and Unit tests tabs:** a title, with a large ink run button at the right and a short note under it about what the run calls or costs. Then a plain table, one result per row, with the result in large figures (20px) at the right. Tests passed is one result, such as "16 of 19", with "3 failed" or "All passed" and its icon underneath; never separate passed and failed counts. When tests failed, a link opens that run on GitHub. No run time. Integration tests also explain in a sentence what they are, show the cost of running them, and list what they check, from the README.
+- **Tabs:** plain text, with an ink underline on the current tab. Detail pages use this order: README (the default, in capitals), then Data flow. Cost metrics and Test coverage will follow them, but aren't built yet. A tab that doesn't apply is left out, not shown empty or disabled.
+- **README tab:** the pipeline's README without its title and header block. A "Proposed by AI, not approved yet" note becomes a grey call-out at the top. Open questions stay visible.
 - **Buttons:** the main action is ink with white text. Others are white with a thin border. One main button per view.
 - **Sidebar item:** the current item has a surface background and ink text, with no color.
 - **Charts:** the page's type mark color first, then ink, then grey. Light gridlines, and direct labels instead of a legend where they fit.
@@ -244,6 +247,8 @@ Flat. Borders and small changes in background separate things. Cards have no sha
 - **Focus:** every interactive element shows a clear ink focus ring.
 
 ## Overview graphic
+
+**Not on the page yet.** The drawing below still shows how Workflow Factory builds a workflow. It will be redrawn for pipelines before it goes on the main page.
 
 An isometric, cutaway factory on an island, with thin dark outlines, flat fills and a hard shadow. It shows how a workflow gets built: a person adds a ticket, robots add components and clients, tests and evals run, a person approves, and a truck takes it to `main`. It loops, has a pause button, and starts still with reduced motion.
 
@@ -283,7 +288,7 @@ Solid shapes also have a lighter top and a darker right side. The full palette i
 
 ## Starting values to check
 
-These are accepted for the first build but should be checked on real pages, then adjusted here:
+These should be checked on real pages, then adjusted here:
 
 - The three type hues and the neutral colors
 - Status colors

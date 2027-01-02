@@ -174,30 +174,16 @@
 */
 @media screen and (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) and (animation-range: entry 0px entry 10px) {
-    /* The review scope graphic builds up in order: each part starts --at (its frame's place in the
-       graphic) plus --i beats after the timeline starts, as a share of the window's height. From sm
-       up the whole graphic is one timeline, so Workflow is complete before the frames under it
-       start. On phones the frames are stacked and too tall for that, so each has its own. */
+    /* The review scope graphic builds up in order: each part starts --i beats after the graphic's top
+       edge enters the window, as a share of the window's height. It is near the top of the page, so
+       the beats are short and start early: on most windows it is already complete when the page
+       opens, and it is never left half built in view. */
     .scroll-scope {
       view-timeline: --scope block;
     }
-    .scroll-scope-frame {
-      --at: 25vh;
-    }
-    .scroll-scope-frame + .scroll-scope-frame {
-      --at: 55vh;
-    }
-    @media (width < 40rem) {
-      .scroll-scope-frame,
-      .scroll-scope-frame + .scroll-scope-frame {
-        --at: 25vh;
-        view-timeline: --scope block;
-      }
-    }
     .scroll-scope-part,
-    .scroll-scope-item,
-    .scroll-scope-arrow {
-      --start: calc(var(--at) + var(--i, 0) * 3.5vh);
+    .scroll-scope-item {
+      --start: calc(2vh + var(--i, 0) * 3vh);
       animation: scroll-settle ease-out both;
       animation-timeline: --scope;
       animation-range: entry var(--start) entry calc(var(--start) + 6vh);
@@ -205,22 +191,17 @@
     .scroll-scope-item {
       animation-name: scroll-slide;
     }
-    /* Rises out of its clipped box, so it draws from the lower frame up to Workflow. */
-    .scroll-scope-arrow {
-      --start: calc(var(--at) - 4vh);
-      animation-name: scroll-draw-up;
-    }
-    /* The line's tip stays 75% of the way down the window. As it reaches a step, the step's dot
+    /* The line's tip stays 85% of the way down the window. As it reaches a step, the step's dot
        fills, its text settles, then its items arrive one by one. */
     .scroll-line {
       transform-origin: top;
       animation: scroll-line linear both;
-      animation-timeline: view(block 0px 25%);
+      animation-timeline: view(block 0px 15%);
       animation-range: entry-crossing 0% entry-crossing 100%;
     }
     .scroll-dot {
       animation: scroll-dot linear both;
-      animation-timeline: view(block 0px 25%);
+      animation-timeline: view(block 0px 15%);
       animation-range: entry 0px entry 3vh;
     }
     .scroll-step {
@@ -228,7 +209,7 @@
     }
     .scroll-step-part,
     .scroll-step-item {
-      --start: calc(25vh + var(--i, 0) * 4vh);
+      --start: calc(15vh + var(--i, 0) * 3vh);
       animation: scroll-settle ease-out both;
       animation-timeline: --step;
       animation-range: entry var(--start) entry calc(var(--start) + 6vh);
@@ -248,11 +229,6 @@
   from {
     opacity: 0;
     transform: translateX(-16px);
-  }
-}
-@keyframes scroll-draw-up {
-  from {
-    transform: translateY(100%);
   }
 }
 @keyframes scroll-line {
