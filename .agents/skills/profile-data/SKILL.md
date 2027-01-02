@@ -24,10 +24,12 @@ Read [`transform.md`](../../../standards/docs/transform.md#look-at-the-data-firs
 3. **Try to answer every business question** from the data. What gets in the way is usually the best question to ask.
 4. **Draft the README's Data transform and Data export sections.** Every field has to be filled in, or the checks fail. If
    one depends on a question, write the suggested answer and mark it, such as `(T2)`.
-5. **Write the Open questions.** Put history first, because it's the one answer that can't be changed later. Then the ones
+5. **Add the limits of the source,** as a list at the end of the Data ingest introduction, just before its first entry:
+   what the data can't tell a reader, and isn't a rule. Leave it out if there's nothing to say.
+6. **Write the Open questions.** Put history first, because it's the one answer that can't be changed later. Then the ones
    that change what a reader would believe, and columns and formats last. Rerun each number before you write it down.
-6. **Name the notebook's sections after the questions,** so the interview can go through both together.
-7. **Run `make unit-tests`,** then open the pull request with the `waiting-for-owner` label. List the smaller choices you
+7. **Name the notebook's sections after the questions,** so the interview can go through both together.
+8. **Run `make unit-tests`,** then open the pull request with the `waiting-for-owner` label. List the smaller choices you
    made yourself.
 
 ## A good question

@@ -310,6 +310,39 @@ Loads the items.
 """
 
 
+LIMITS = "**Limits of the source:**\n- It only has the latest version\n"
+RULES = "**Business rules** (apply to every table):\n- Reload everything\n"
+
+
+def test_data_ingest_can_end_its_introduction_with_limits():
+    readme = helpers.parse_readme(GOOD.replace(RULES, f"{RULES}\n{LIMITS}"), "demo")
+    assert readme.problems == []
+    assert list(readme.entries["Data ingest"]) == ["src__items"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "message"),
+    [
+        ("## Data ingest", f"{LIMITS}\n## Data ingest", "Intent should have"),
+        (RULES, f"{LIMITS}\n{RULES}", "after the business rules"),
+        (RULES, LIMITS, "after the sentence, write"),
+        (RULES, f"{RULES}\n**Limits of the source:**\n", "then only a list"),
+        (RULES, f"{RULES}\n{LIMITS}\nMore text.\n", "then only a list"),
+    ],
+)
+def test_limits_in_the_wrong_place_or_format_are_explained(old, new, message):
+    assert old in GOOD
+    problems = helpers.parse_readme(GOOD.replace(old, new, 1), "demo").problems
+    assert any(message in problem for problem in problems), problems
+
+
+def test_limits_only_belong_in_data_ingest():
+    rules = "- Keep every item\n"
+    later = AFTER_INGEST.replace(rules, f"{rules}\n{LIMITS}")
+    problems = helpers.parse_readme(GOOD + later, "demo").problems
+    assert problems == ["Data transform: 'Limits of the source' belongs in Data ingest"]
+
+
 def test_a_readme_can_have_open_questions():
     draft = GOOD.replace("# demo\n", f"# demo\n\n{helpers.PROPOSED} Nobody has been asked.\n")
     draft = draft.replace("Reload everything", "Reload everything (T1)") + QUESTIONS

@@ -30,8 +30,8 @@ SECTIONS = dict(
     zip(SKILLS, ("Data ingest", "Data ingest", "Data transform", "Data export"), strict=True)
 )
 WAITS = ("blocked", "waiting-for-owner", "human-task")
-# Checks that don't pass until the owner acts, so they say nothing about the work.
-OWNERS_CHECKS = {"Open questions", "Manual approval"}
+# This check doesn't pass until the owner acts, so it says nothing about the work.
+OWNERS_CHECK = "Manual approval"
 
 NAME = r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*"
 TICKET_BRANCH = re.compile(rf"claude/issue-(\d+)-({NAME})-({'|'.join(SKILLS)})(?:-\d+)?")
@@ -115,7 +115,7 @@ class PullRequest:
 
 
 def _owners(check: str) -> bool:
-    return check.rsplit(" / ", 1)[-1] in OWNERS_CHECKS
+    return check.rsplit(" / ", 1)[-1] == OWNERS_CHECK
 
 
 @dataclass

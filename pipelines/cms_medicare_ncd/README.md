@@ -22,10 +22,6 @@ as (T1), follows the suggested answer under Open questions.
 - Which policies changed since this pipeline launched, and what changed?
 - Which policies fall under a given benefit category?
 
-**Limits of the source:**
-- It only has each policy's latest version, so history starts at the first prd run
-- It has no billing codes and no local policies
-
 ## Data ingest
 
 Downloads CMS's ZIP file, keeps the original, and loads its four tables.
@@ -35,6 +31,10 @@ Downloads CMS's ZIP file, keeps the original, and loads its four tables.
 - Stop if one of the four files is missing. Only warn about a new one, and don't load it (I2)
 - Stop, and keep the old data, if a table is empty
 - Warn if CMS hasn't updated any policy for 90 days
+
+**Limits of the source:**
+- It only has each policy's latest version, so history starts at the first prd run
+- It has no billing codes and no local policies
 
 ### src__ncd_trkg
 - **Grain:** one row per policy, its latest version

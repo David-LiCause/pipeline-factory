@@ -51,7 +51,7 @@ def read(name: str, path: str) -> str:
 
 SECTIONS = ["Intent", "Data ingest", "Data transform", "Data export", "Open questions"]
 INTENT = ["Purpose", "Sources", "Schedule", "Business questions"]
-LIMITS = "Limits of the source"  # optional, and last in Intent
+LIMITS = "Limits of the source"  # optional, and last before the first entry in Data ingest
 ENTRY = ["Grain", "Upstream", "Downstream", "Business rules"]
 # The start of each entry's name.
 PREFIXES = {"Data ingest": ("src__",), "Data transform": ("mrt__", "snp__"), "Data export": ("",)}
@@ -157,11 +157,26 @@ def check_questions(readme: Readme, questions: list[str]) -> None:
 def check_intent(readme: Readme) -> None:
     found = fields(readme.sections.get("Intent", []), r"\*\*(.+?):\*\*(.*)")
     labels = [label for label, _ in found]
-    if labels != [*INTENT, *([LIMITS] if LIMITS in labels else [])]:
-        readme.problems.append(f"Intent should have {INTENT}, then {LIMITS!r} if needed: {labels}")
+    if labels != INTENT:
+        readme.problems.append(f"Intent should have {INTENT}, not {labels}")
     for label, value in found:
         if not value:
             readme.problems.append(f"Intent: {label} is empty")
+
+
+def check_limits(readme: Readme, section: str, lines: list[str]) -> None:
+    """Check the limits of the source: the heading, and everything up to the first entry."""
+    if section != "Data ingest":
+        readme.problems.append(f"{section}: {LIMITS!r} belongs in Data ingest")
+    heading, *items = lines
+    is_list = items and items[0].startswith("- ")
+    if (
+        heading != f"**{LIMITS}:**"
+        or not is_list
+        or not all(line.startswith(("- ", "  ")) for line in items)
+    ):
+        expected = f'"**{LIMITS}:**", then only a list, after the business rules'
+        readme.problems.append(f"{section}: write {expected}")
 
 
 def read_step(readme: Readme, section: str) -> None:
@@ -172,6 +187,10 @@ def read_step(readme: Readme, section: str) -> None:
     readme.entries[section] = {}
     if section == "Data export" and opening == ["None."] and not starts:
         return
+    limits = [n for n, line in enumerate(opening) if line.startswith(f"**{LIMITS}:**")]
+    if limits:
+        check_limits(readme, section, opening[limits[0] :])
+        opening = opening[: limits[0]]  # so its list can't pass for the business rules
     if not opening or opening[0].startswith("**"):
         readme.problems.append(f"{section}: start with a sentence on what this step does")
     rules = [
