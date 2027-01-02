@@ -2,8 +2,8 @@
 // to right, and each stop adds one thing to the pipeline on its tray. FactoryGraphic.tsx puts it on the
 // page. The colors are described in DESIGN.md, Overview graphic.
 //
-// It is a still draft. Layout says where things are, the parts only know how to draw themselves, and a
-// Moment says what is happening. To animate it, write momentAt and set animated to true.
+// Layout says where things are, the parts only know how to draw themselves, and momentAt says what is
+// happening at a time. Time 0 tells the whole story in one picture, for readers who never play it.
 
 type Point = [x: number, y: number, z: number]
 type Flat = [x: number, y: number]
@@ -77,6 +77,8 @@ const DEPTH = 4.7
 const ISLAND = { back: -0.8, left: 13.3, right: 19.7, front: 6.4 }
 const MAIN = [16.95, 19.05] // the road called main
 
+const PERIOD = 7600 // ms for one loop: every tray is worked on, then moves one stop
+
 /** The belt: up the left wing, round the corner and down the right wing. */
 const START = 11.25
 const CORNER = 8.25 // how far along the route the corner is
@@ -122,15 +124,29 @@ function beside(stop: number) {
 // Set when the graphic is mounted: the page only ever has one.
 let ctx: CanvasRenderingContext2D
 let scale = 1
+let layer: CanvasRenderingContext2D // for things that fade
+/** While a truck turns, everything on it is drawn turned around this point. */
+let turn: { x: number; y: number; cos: number; sin: number } | null = null
+let thin = 1 // scales line widths, for things that are still growing
 const isSmall = () => scale < 0.55
 
 // ---------- Drawing. x runs down and right, y down and left, z up. ----------
 
-const project = (x: number, y: number, z = 0): Flat => [
-  ORIGIN[0] + (x - y) * 0.866 * UNIT,
-  ORIGIN[1] + (x + y) * 0.5 * UNIT - z * UNIT,
-]
+const project = (x: number, y: number, z = 0): Flat => {
+  if (turn) {
+    const [dx, dy] = [x - turn.x, y - turn.y]
+    x = turn.x + dx * turn.cos - dy * turn.sin
+    y = turn.y + dx * turn.sin + dy * turn.cos
+  }
+  return [ORIGIN[0] + (x - y) * 0.866 * UNIT, ORIGIN[1] + (x + y) * 0.5 * UNIT - z * UNIT]
+}
+const clamp = (v: number) => Math.min(1, Math.max(0, v))
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
+/** How far t is from a to b, eased at both ends. */
+const span = (t: number, a: number, b: number) => {
+  const s = clamp((t - a) / (b - a))
+  return s * s * (3 - 2 * s)
+}
 
 function paint(fill: string | null, width = 1.2) {
   if (fill) {
@@ -139,7 +155,7 @@ function paint(fill: string | null, width = 1.2) {
   }
   if (width) {
     ctx.strokeStyle = ink
-    ctx.lineWidth = width
+    ctx.lineWidth = width * thin
     ctx.stroke()
   }
 }
@@ -167,7 +183,7 @@ function facingRight(x: number, y0: number, y1: number, z0: number, z1: number, 
 function line(points: Point[], width = 1.2, color = ink) {
   trace(points.map((p) => project(...p)))
   ctx.strokeStyle = color
-  ctx.lineWidth = width
+  ctx.lineWidth = width * thin
   ctx.stroke()
 }
 function limb(points: Point[], width: number, color: string) {
@@ -175,9 +191,47 @@ function limb(points: Point[], width: number, color: string) {
   line(points, width, color)
 }
 function box(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tone: Tone, width?: number) {
+  if (turn) return turnedBox(x0, y0, z0, x1, y1, z1, tone, width)
   facingLeft(x0, x1, y1, z0, z1, tone[1], width)
   facingRight(x1, y0, y1, z0, z1, tone[2], width)
   slab(x0, y0, x1, y1, z1, tone[0], width)
+}
+/** A box on a turning truck. Its sides come into view and change shade as it turns. */
+function turnedBox(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tone: Tone, width?: number) {
+  const { cos, sin } = turn!
+  const sides: [facing: Flat, from: Flat, to: Flat][] = [
+    [[-sin, cos], [x0, y1], [x1, y1]],
+    [[cos, sin], [x1, y1], [x1, y0]],
+    [[sin, -cos], [x1, y0], [x0, y0]],
+    [[-cos, -sin], [x0, y0], [x0, y1]],
+  ]
+  for (const [[nx, ny], from, to] of sides) {
+    if (nx + ny < 0.001) continue
+    poly([[...from, z0], [...to, z0], [...to, z1], [...from, z1]], blend(tone[1], tone[2], clamp((1 + nx - ny) / 2)), width)
+  }
+  slab(x0, y0, x1, y1, z1, tone[0], width)
+}
+function blend(from: string, to: string, t: number) {
+  const part = (color: string, i: number) => parseInt(color.slice(i, i + 2), 16)
+  return `rgb(${[1, 3, 5].map((i) => Math.round(mix(part(from, i), part(to, i), t))).join(" ")})`
+}
+/** Draws something see-through as one piece, so its own parts don't show through each other. */
+function fade(alpha: number, draw: () => void) {
+  if (alpha >= 1) return draw()
+  if (alpha <= 0) return
+  const page = ctx
+  layer.setTransform(1, 0, 0, 1, 0, 0)
+  layer.clearRect(0, 0, layer.canvas.width, layer.canvas.height)
+  layer.setTransform(page.getTransform())
+  layer.lineJoin = layer.lineCap = "round"
+  ctx = layer
+  draw()
+  ctx = page
+  ctx.save()
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+  ctx.globalAlpha = alpha
+  ctx.drawImage(layer.canvas, 0, 0)
+  ctx.restore()
 }
 function circle([x, y]: Flat, r: number, fill: string, width?: number) {
   ctx.beginPath()
@@ -211,18 +265,22 @@ function cylinder(x: number, y: number, z0: number, z1: number, r: number, [top,
   ctx.ellipse(cx, lid, rx, ry, 0, 0, 7)
   paint(top)
 }
+/** The directions, in x, y and z, that a surface's lettering reads and runs down. */
 const planes = {
-  left: [0.866, 0.5, 0, 1],
-  right: [0.866, -0.5, 0, 1],
-  across: [0.866, -0.5, 0.866, 0.5], // on the floor, reading up and to the right
+  left: [[1, 0, 0], [0, 0, -1]],
+  right: [[0, -1, 0], [0, 0, -1]],
+  across: [[0, -1, 0], [1, 0, 0]], // on the floor, reading up and to the right
 } as const
 const font = (size: number) => `600 ${size}px Inter, system-ui, sans-serif`
 /** Draws flat on a surface, around a point. */
 function drawOn(plane: keyof typeof planes, at: Point, draw: () => void) {
-  const [a, b, c, d] = planes[plane]
+  const [cx, cy] = project(...at)
+  const [[a, b], [c, d]] = planes[plane].map(([x, y, z]) => {
+    const [px, py] = project(at[0] + x, at[1] + y, at[2] + z)
+    return [(px - cx) / UNIT, (py - cy) / UNIT]
+  })
   ctx.save()
-  ctx.translate(...project(...at))
-  ctx.transform(a, b, c, d, 0, 0)
+  ctx.transform(a, b, c, d, cx, cy)
   draw()
   ctx.restore()
 }
@@ -236,12 +294,18 @@ function textOn(plane: keyof typeof planes, text: string, at: Point, size: numbe
     ctx.fillText(text, 0, 0)
   })
 }
+/** Draws something at part of its size, with its lines as thin to match. */
+function growing(size: number, draw: () => void) {
+  thin = size
+  draw()
+  thin = 1
+}
 /** Open strokes around the current point, such as an icon. */
 function strokes(lines: Flat[][], width: number, color = ink) {
   for (const points of lines) {
     trace(points)
     ctx.strokeStyle = color
-    ctx.lineWidth = width
+    ctx.lineWidth = width * thin
     ctx.stroke()
   }
 }
@@ -425,6 +489,7 @@ function sign(step: Step) {
   })
 }
 
+const SLAT = STEP / 5 // between slats: a whole number of them fit in a step, so the loop has no jump
 function belts(travelled: number): Thing[] {
   const legs: [area: [number, number, number, number], feet: Flat[], from: number, to: number][] = [
     [[2.15, 2.15, 3.85, 3.85], [[3.7, 3.7]], 0, 0],
@@ -437,7 +502,7 @@ function belts(travelled: number): Thing[] {
       for (const [x, y] of feet) box(x - 0.08, y - 0.08, 0, x + 0.08, y + 0.08, 0.45, metal, 1)
       box(x0, y0, 0.4, x1, y1, BELT, palette.belt, 1.4)
       // Slats that travel with the trays
-      for (let d = -0.7 + (travelled % 0.7); d < to; d += 0.7) {
+      for (let d = (travelled % SLAT) - 2 * SLAT; d < to; d += SLAT) {
         if (d < from) continue
         const [x, y] = along(d)
         const [dx, dy] = d < CORNER ? [0.72, 0] : [0, 0.72]
@@ -451,53 +516,97 @@ function belts(travelled: number): Thing[] {
 const SPOT: Record<Step, Flat> = { ingest: [-0.4, 0.36], transform: [-0.4, -0.4], export: [0.36, -0.4] }
 
 /** What a step makes: raw data as a stack of discs, models as a cube and an export as a parcel. */
-function product(step: Step, x: number, y: number, z: number) {
+function product(step: Step, x: number, y: number, z: number, size = 1) {
+  const r = 0.24 * size
   const tone = steps[step]
   if (step === "ingest") {
-    cylinder(x, y, z, z + 0.24, 0.24, tone)
-    cylinder(x, y, z + 0.24, z + 0.48, 0.24, tone)
+    cylinder(x, y, z, z + r, r, tone)
+    cylinder(x, y, z + r, z + 2 * r, r, tone)
     return
   }
-  box(x - 0.24, y - 0.24, z, x + 0.24, y + 0.24, z + 0.48, tone, 1.1)
+  box(x - r, y - r, z, x + r, y + r, z + 2 * r, tone, 1.1)
   if (step === "export") {
-    slab(x - 0.06, y - 0.24, x + 0.06, y + 0.24, z + 0.48, "#fff", 0.9)
-    facingLeft(x - 0.06, x + 0.06, y + 0.24, z + 0.26, z + 0.48, "#fff", 0.9)
+    slab(x - r / 4, y - r, x + r / 4, y + r, z + 2 * r, "#fff", 0.9)
+    facingLeft(x - r / 4, x + r / 4, y + r, z + r * 1.08, z + 2 * r, "#fff", 0.9)
   }
 }
 
-/** A tray after some of its stops: 1 is the README, 2 ingest, 3 the rules, 4 transform, 5 export, 6 approved. */
-function drawTray(done: number, x: number, y: number, z: number) {
+/**
+ * A tray after some of its stops: 1 is the README, 2 ingest, 3 the rules, 4 transform, 5 export, 6 approved.
+ * Part of the way through a stop, its line or check mark is still growing. `adding` is what an arm is
+ * lowering onto the tray.
+ */
+type Tray = { at: Flat; z: number; alpha: number; done: number; adding?: { step: Step; z: number } }
+function drawTray({ at: [x, y], z, done, adding }: Tray) {
   const top = z + 0.14
-  const has = (stop: number) => done > stop
+  const progress = (stop: number) => clamp(done - stop)
   box(x - 0.75, y - 0.75, z, x + 0.75, y + 0.75, top, tray)
+  if (progress(STOP.intent)) sheet(sheetOn([x, y], top), progress(STOP.rules) > 0, 1)
   const spot = (step: Step): Point => [x + SPOT[step][0], y + SPOT[step][1], top]
-  if (has(STOP.transform)) line([spot("ingest"), spot("transform")], 3)
-  if (has(STOP.export)) line([spot("transform"), spot("export")], 3)
-  for (const step of ["transform", "ingest", "export"] as const) if (has(STOP[step])) product(step, ...spot(step))
-  if (has(STOP.intent)) {
-    slab(x - 0.02, y - 0.02, x + 0.68, y + 0.68, top, "#fff", 1.1)
-    for (const dy of [0.14, 0.33, 0.52]) {
-      const from = has(STOP.rules) ? 0.26 : 0.1
-      line([[x + from, y + dy, top], [x + 0.56, y + dy, top]], 1.5, palette.paperLine)
-      if (has(STOP.rules)) line([[x + 0.08, y + dy, top], [x + 0.16, y + dy, top]], 3.4, approved[1])
-    }
+  for (const [from, to] of [["ingest", "transform"], ["transform", "export"]] as const) {
+    const [a, b] = [spot(from), spot(to)]
+    const grown = progress(STOP[to])
+    if (grown) line([a, [mix(a[0], b[0], grown), mix(a[1], b[1], grown), top]], 3)
   }
-  if (has(STOP.approve)) check(...project(x, y, top + 1.2), 13)
+  const depth = (step: Step) => project(...spot(step))[1]
+  for (const step of (["transform", "ingest", "export"] as Step[]).sort((a, b) => depth(a) - depth(b))) {
+    const [sx, sy] = spot(step)
+    if (progress(STOP[step])) product(step, sx, sy, top)
+    else if (adding?.step === step) product(step, sx, sy, adding.z)
+  }
+  const approval = progress(STOP.approve)
+  if (approval) check(...project(x, y, top + 1.2), 13 * approval)
 }
 function check(x: number, y: number, size: number) {
   circle([x, y], size, approved[1], 1.4)
   const s = size / 11
   strokes([[[x - 5 * s, y], [x - 1.5 * s, y + 4 * s], [x + 5.5 * s, y - 4 * s]]], 2.6 * s, "#fff")
 }
-function trayThing(done: number, [x, y]: Flat, z = BELT, draw = () => drawTray(done, x, y, z)): Thing {
-  return { bounds: [x - 0.75, y - 0.75, z, x + 0.75, y + 0.75, z + 0.6], draw }
+function trayThing(tray: Tray): Thing {
+  const { at: [x, y], z, alpha } = tray
+  return {
+    bounds: [x - 0.75, y - 0.75, z, x + 0.75, y + 0.75, z + 0.6],
+    draw: () => fade(alpha, () => drawTray(tray)),
+  }
 }
 
-/** A person beside the belt, with one hand out. */
-function person(stop: number, hand: Point): Thing {
+/** Where the README lies on a tray: its four corners, clockwise from the back. */
+function sheetOn([x, y]: Flat, z: number): Flat[] {
+  const [near, far] = [-0.02, 0.68]
+  return [project(x + near, y + near, z), project(x + far, y + near, z), project(x + far, y + far, z), project(x + near, y + far, z)]
+}
+/** The README. `flat` is 0 when it is held up and 1 when it lies on a tray. Rules show as ticks. */
+function sheet(corners: Flat[], rules: boolean, flat: number) {
+  const at = (u: number, v: number): Flat => {
+    const [a, b, c, d] = corners
+    const side = (i: 0 | 1) => mix(mix(a[i], b[i], u), mix(d[i], c[i], u), v)
+    return [side(0), side(1)]
+  }
+  const start = at(0.5, 0)
+  ctx.beginPath()
+  ctx.moveTo(...start)
+  for (const i of [1, 2, 3, 0]) ctx.arcTo(...corners[i], ...corners[(i + 1) % 4], 3 * (1 - flat))
+  ctx.closePath()
+  paint("#fff", mix(1.3, 1.1, flat))
+  for (const row of [-1, 0, 1]) {
+    const v = 0.5 + row * mix(0.237, 0.271, flat)
+    const from = rules ? mix(0.433, 0.4, flat) : mix(0.2, 0.171, flat)
+    strokes([[at(from, v), at(mix(0.8, 0.829, flat), v)]], mix(2, 1.5, flat), palette.paperLine)
+    if (!rules) continue
+    const tick = [
+      at(mix(0.167, 0.143, flat), v),
+      at(mix(0.233, 0.2, flat), v + 0.053 * (1 - flat)),
+      at(mix(0.333, 0.257, flat), v - 0.079 * (1 - flat)),
+    ]
+    strokes([tick], mix(2, 3.4, flat), approved[1])
+  }
+}
+
+/** A person beside the belt. Their other arm is a part of its own, because it reaches over the tray. */
+function person(stop: number): Thing {
   const { at, bounds, left } = beside(stop)
   const [x, y] = at(0, 1.5)
-  const side = left ? 1 : -1 // the side of the body the hand is on
+  const side = left ? 1 : -1 // the side of the body the other arm is on
   return {
     bounds: bounds(-0.4, 1.1, 0, 0.4, 1.9, 2.1),
     draw() {
@@ -516,38 +625,43 @@ function person(stop: number, hand: Point): Thing {
       paint(yellow[1])
       rounded(cx - 15, cy - 70, 30, 4, 2, yellow[1])
       for (const d of [-4, 4]) circle([cx + d, cy - 62], 1.4, ink, 0)
-      const shoulder = arm(0.26, 1.35)
-      const elbow: Point = [mix(shoulder[0], hand[0], 0.5), mix(shoulder[1], hand[1], 0.5), Math.min(1.2, hand[2])]
-      limb([shoulder, elbow, hand], 6, tray[1])
-      circle(project(...hand), 4.5, palette.skin)
     },
   }
 }
 
-/** A page in someone's hand. With rules, its lines are ticked. */
-function page(hand: Point, rules: boolean): Thing {
-  const [x, y, z] = hand
+/** A hand, and what it holds. `size` grows a new page, and `landed` is how flat it lies on the tray. */
+type Hand = { at: Point; size: number; landed: number }
+
+/** A person's arm that reaches over the tray, holding a page or the stamp. */
+function reaching(stop: number, hand: Hand): Thing {
+  const { at, bounds, left } = beside(stop)
+  const [x, y] = at(0, 1.5)
+  const side = left ? 1 : -1
+  const [hx, hy, hz] = hand.at
+  const over = (left ? hx : hy) > 2.2 // over the tray, or still behind the belt
   return {
-    bounds: [x - 0.3, y - 0.3, 1.31, x + 0.3, y + 0.3, z + 1],
+    bounds: over ? bounds(-0.5, 1.95, 1.31, 0.7, 3.6, 2.6) : bounds(-0.5, 1.91, 0, 0.5, 2.2, 2.1),
     draw() {
-      const [cx, cy] = project(...hand)
-      ctx.save()
-      ctx.translate(cx + 8, cy - 10)
-      ctx.rotate(0.12)
-      rounded(-15, -19, 30, 38, 3, "#fff", 1.3)
-      for (const d of [-9, 0, 9]) {
-        strokes([[[rules ? -2 : -9, d], [9, d]]], 2, palette.paperLine)
-        if (rules) strokes([[[-10, d], [-8, d + 2], [-5, d - 3]]], 2, approved[1])
+      const shoulder: Point = [x + 0.26 * side, y - 0.26 * side, 1.35]
+      const elbow: Point = [mix(shoulder[0], hx, 0.5), mix(shoulder[1], hy, 0.5), Math.min(1.2, hz)]
+      limb([shoulder, elbow, hand.at], 6, tray[1])
+      const [cx, cy] = project(...hand.at)
+      if (stop === STOP.approve) {
+        circle([cx, cy], 4.5, palette.skin)
+        box(hx - 0.2, hy - 0.2, hz - 0.34, hx + 0.2, hy + 0.2, hz - 0.12, approved, 1.1)
+        return
       }
-      ctx.restore()
-      circle([cx - 4, cy + 3], 4.5, palette.skin)
+      if (hand.size) {
+        const held = [[-15, -19], [15, -19], [15, 19], [-15, 19]].map(([a, b]): Flat => [
+          cx + hand.size * (8 + a * 0.9928 - b * 0.1197),
+          cy + hand.size * (-10 + a * 0.1197 + b * 0.9928),
+        ])
+        const lying = sheetOn(stopAt(stop), BELT + 0.14)
+        const corners = held.map(([a, b], i): Flat => [mix(a, lying[i][0], hand.landed), mix(b, lying[i][1], hand.landed)])
+        growing(hand.size, () => sheet(corners, stop === STOP.rules, hand.landed))
+      }
+      circle([cx - 4 * hand.size, cy + 3 * hand.size], 4.5, palette.skin)
     },
-  }
-}
-function stamp([x, y, z]: Point): Thing {
-  return {
-    bounds: [x - 0.25, y - 0.25, 1.31, x + 0.25, y + 0.25, z + 0.3],
-    draw: () => box(x - 0.2, y - 0.2, z - 0.34, x + 0.2, y + 0.2, z - 0.12, approved, 1.1),
   }
 }
 
@@ -561,8 +675,8 @@ const ICON: Record<Step, Flat[][]> = {
   export: [[[0, 6], [0, -12]], [[-7, -5], [0, -12], [7, -5]], [[-12, 6], [-12, 13], [12, 13], [12, 6]]],
 }
 
-/** The machine a robot takes its step's product from. */
-function machine(step: Step): Thing {
+/** The machine a robot takes its step's product from. After one is taken, the others move up as a new one comes. */
+function machine(step: Step, { taken, refilled }: Arm): Thing {
   const { at, bounds, box, front } = beside(STOP[step])
   const tone = steps[step]
   return {
@@ -571,13 +685,19 @@ function machine(step: Step): Thing {
       box(-1.3, 0.1, 0, 0.9, 1, 2.15, tone, 1.4)
       front(-1.05, 0.65, 1, 0.7, 1.85, tone[0])
       for (const z of [0.98, 1.27, 1.56]) line([[...at(-0.9, 1), z], [...at(0.5, 1), z]], 2, tone[2])
-      for (const aside of [-0.75, -0.2, 0.35]) product(step, ...at(aside, 0.55), 2.15)
+      const items = taken ? [-1, 0, 1] : [0, 1, 2]
+      for (const i of items) {
+        const size = i < 0 ? refilled : 1
+        if (size) growing(size, () => product(step, ...at(-0.75 + (i + (taken ? refilled : 0)) * 0.55, 0.55), 2.15, size))
+      }
     },
   }
 }
 
-/** A robot and its arm, which holds the step's product until it is on the tray. */
-function robotThings(step: Step, { hand, holding }: Arm): Thing[] {
+const HELD = 0.64 // from the end of an arm down to the bottom of what it holds
+/** A robot's arm. It takes a product from the machine and holds it until it is over the next tray. */
+type Arm = { hand: Point; holding: boolean; taken: boolean; refilled: number; blink: number }
+function robotThings(step: Step, { hand, holding, blink }: Arm): Thing[] {
   const { at, bounds, box: boxBeside, front } = beside(STOP[step])
   return [
     {
@@ -585,7 +705,8 @@ function robotThings(step: Step, { hand, holding }: Arm): Thing[] {
       draw() {
         boxBeside(0.8, 1.1, 0, 1.7, 1.9, 1.3, robot)
         front(0.91, 1.59, 1.9, 0.68, 1.16, ink)
-        for (const aside of [1.1, 1.4]) line([[...at(aside, 1.9), 0.83], [...at(aside, 1.9), 1.01]], 3.4, palette.robotEye)
+        const eye = 0.09 * (1 - blink)
+        for (const aside of [1.1, 1.4]) line([[...at(aside, 1.9), 0.92 - eye], [...at(aside, 1.9), 0.92 + eye]], 3.4, palette.robotEye)
       },
     },
     {
@@ -603,7 +724,7 @@ function robotThings(step: Step, { hand, holding }: Arm): Thing[] {
           shoulder[2] + dz / 2 + up[2] * bend,
         ]
         const [hx, hy, hz] = hand
-        if (holding) product(step, hx, hy, hz - 0.64)
+        if (holding) product(step, hx, hy, hz - HELD)
         box(hx - 0.2, hy - 0.2, hz - 0.16, hx + 0.2, hy + 0.2, hz - 0.06, metal, 1.1)
         limb([shoulder, elbow], 11, robot[1])
         limb([elbow, hand], 8, robot[0])
@@ -615,35 +736,64 @@ function robotThings(step: Step, { hand, holding }: Arm): Thing[] {
   ]
 }
 
-/** The truck faces main. A loaded one carries a finished tray. */
-function truck(x: number, loaded: boolean): Thing[] {
-  const y = stopAt(STOP.truck)[1]
+/** Where a truck is: its bed's middle, and its heading as a turn from the way it faces at the dock. */
+type Truck = { at: Flat; heading: number; alpha: number; cargo: boolean }
+
+/** A truck `driven` this far from the dock: straight on, then round the corner and up main. */
+function onRoad(driven: number): { at: Flat; heading: number } {
+  const [x, y] = stopAt(STOP.truck)
+  const [straight, radius] = [2.05, 1.2]
+  if (driven < straight) return { at: [x + driven, y], heading: 0 }
+  const angle = Math.min((driven - straight) / radius, Math.PI / 2)
+  const beyond = Math.max(0, driven - ROAD_TURN)
+  return {
+    at: [x + straight + Math.sin(angle) * radius, y - (1 - Math.cos(angle)) * radius - beyond],
+    heading: -angle,
+  }
+}
+const ROAD_TURN = 2.05 + (1.2 * Math.PI) / 2 // how far a truck drives to be on main
+
+function truck({ at: [x, y], heading, alpha, cargo }: Truck): Thing[] {
   const wheel = (wx: number) =>
     drawOn("left", [wx, y + 0.86, GROUND + 0.32], () => {
       circle([0, 0], 12, palette.tire)
       circle([0, 0], 5, "#fff")
     })
-  const parts: Thing[] = [
-    {
-      bounds: [x - 1, y - 0.86, GROUND, x + 1, y + 0.86, BELT],
-      draw() {
-        slab(x - 1.1, y - 0.8, x + 2.2, y + 1.05, GROUND, palette.curb, 0)
-        box(x - 1, y - 0.86, 0.3, x + 1, y + 0.86, BELT, yellow)
-        wheel(x - 0.5)
-      },
-    },
-    {
-      bounds: [x + 1.02, y - 0.86, GROUND, x + 2.2, y + 0.86, 1.65],
-      draw() {
-        box(x + 1.02, y - 0.86, 0.05, x + 2.2, y + 0.86, 1.65, metal)
-        facingLeft(x + 1.3, x + 2, y + 0.86, 0.85, 1.42, palette.glass)
-        facingRight(x + 2.2, y - 0.68, y + 0.68, 0.85, 1.42, palette.glass)
-        wheel(x + 1.62)
-      },
-    },
-  ]
-  if (loaded) parts.push(trayThing(6, [x, y]))
-  return parts
+  const shade = () => slab(x - 1.1, y - 0.8, x + 2.2, y + 1.05, GROUND, palette.curb, 0)
+  const bed = () => {
+    box(x - 1, y - 0.86, 0.3, x + 1, y + 0.86, BELT, yellow)
+    wheel(x - 0.5)
+  }
+  const cab = () => {
+    box(x + 1.02, y - 0.86, 0.05, x + 2.2, y + 0.86, 1.65, metal)
+    facingLeft(x + 1.3, x + 2, y + 0.86, 0.85, 1.42, palette.glass)
+    if (Math.cos(heading) + Math.sin(heading) > 0.001)
+      facingRight(x + 2.2, y - 0.68, y + 0.68, 0.85, 1.42, palette.glass)
+    wheel(x + 1.62)
+  }
+  const load: Tray = { at: [x, y], z: BELT, alpha: 1, done: 6 }
+  if (!heading) {
+    // At the dock its parts are separate, so that a tray can slide on between them.
+    const parts: Thing[] = [
+      { bounds: [x - 1, y - 0.86, GROUND, x + 1, y + 0.86, BELT], draw: () => (shade(), bed()) },
+      { bounds: [x + 1.02, y - 0.86, GROUND, x + 2.2, y + 0.86, 1.65], draw: cab },
+    ]
+    return cargo ? [...parts, trayThing(load)] : parts
+  }
+  const [cos, sin] = [Math.cos(heading), Math.sin(heading)]
+  const corners = [[-1, -0.86], [-1, 0.86], [2.2, -0.86], [2.2, 0.86]].map(([a, b]) => [x + a * cos - b * sin, y + a * sin + b * cos])
+  const [xs, ys] = [corners.map(([a]) => a), corners.map(([, b]) => b)]
+  const draw = () => {
+    turn = { x, y, cos, sin }
+    shade()
+    const back = () => {
+      bed()
+      if (cargo) drawTray(load)
+    }
+    for (const part of cos + sin > 0 ? [back, cab] : [cab, back]) part()
+    turn = null
+  }
+  return [{ bounds: [Math.min(...xs), Math.min(...ys), GROUND, Math.max(...xs), Math.max(...ys), 1.65], draw: () => fade(alpha, draw) }]
 }
 
 // ---------- Depth: draw whatever is behind something before it. ----------
@@ -678,47 +828,125 @@ function drawInOrder(things: Thing[]) {
 
 // ---------- One moment: what is happening, apart from where things are and how they look. ----------
 
-type Arm = { hand: Point; holding: boolean }
 type Moment = {
   travelled: number // how far the belt has moved
-  trays: { at: Flat; done: number }[]
-  hands: { intent: Point; rules: Point; approve: Point }
+  trays: Tray[]
+  hands: { intent: Hand; rules: Hand; approve: Hand }
   arms: Record<Step, Arm>
-  truck: { x: number; loaded: boolean }
+  trucks: Truck[]
 }
 
-/** Above where a step's product goes on its tray. */
-function over(step: Step, z: number): Point {
-  const [x, y] = stopAt(STOP[step])
-  return [x + SPOT[step][0], y + SPOT[step][1], z]
-}
-/** In front of the person at a stop. */
+/** In front of the person or robot at a stop. */
 function reach(stop: number, aside: number, out: number, z: number): Point {
   return [...beside(stop).at(aside, out), z]
 }
-
-/** The whole story in one picture. It is also what readers with reduced motion see. */
-const still: Moment = {
-  travelled: 0,
-  // Each tray has everything from the stops before it. The approved one has its check mark too.
-  trays: [0, 1, 2, 3, 4, 6].map((done, stop) => ({ at: stopAt(stop), done })),
-  hands: {
-    intent: reach(STOP.intent, -0.1, 2.3, 1.75),
-    rules: reach(STOP.rules, -0.1, 2.3, 1.75),
-    approve: reach(STOP.approve, 0.4, 2.2, 1.95),
-  },
-  arms: {
-    ingest: { hand: over("ingest", 2.3), holding: true },
-    transform: { hand: over("transform", 2.3), holding: true },
-    export: { hand: over("export", 2.3), holding: true },
-  },
-  truck: { x: stopAt(STOP.truck)[0], loaded: true },
+type Keyframe = [time: number, at: Point]
+function keyframed(t: number, frames: Keyframe[]): Point {
+  let i = 0
+  while (i < frames.length - 2 && t > frames[i + 1][0]) i++
+  const [[from, a], [to, b]] = [frames[i], frames[i + 1]]
+  const s = span(t, from, to)
+  return [mix(a[0], b[0], s), mix(a[1], b[1], s), mix(a[2], b[2], s)]
 }
 
-/** Whether the factory moves. While it doesn't, the page shows no pause button. */
-export const animated = false
-/** What is happening at a time, in ms. Until it is animated, always the same. */
-const momentAt = (_time: number): Moment => still
+// The loop, as shares of it from 0 to 1. First everyone adds their part, then the trays move.
+const PLACED = 0.13 // parts and pages are on their trays
+const MOVE = [0.48, 0.84] // the belt runs
+const TAKEN = 0.52 // the arms take their next part
+const STAMPED = 0.92
+
+/** Brings a page down onto the tray, then takes a new one. */
+function writing(stop: number, t: number): Hand {
+  const ready = reach(stop, -0.1, 2.3, 1.75)
+  const down = reach(stop, 0, 2.95, 0.95)
+  const side = reach(stop, -0.3, 1.9, 0.95)
+  return {
+    at: keyframed(t, [[0, ready], [0.02, ready], [PLACED, down], [0.15, down], [0.23, ready], [0.32, side], [0.8, side], [0.97, ready], [1, ready]]),
+    size: t < PLACED ? 1 : span(t, 0.82, 0.95),
+    landed: t < PLACED ? span(t, 0.03, PLACED) : 0,
+  }
+}
+/** Stamps the README of the tray that has just arrived. */
+function stamping(t: number): Hand {
+  const ready = reach(STOP.approve, 0.4, 2.2, 1.95)
+  const side = reach(STOP.approve, 0.35, 1.95, 1.15)
+  const above = reach(STOP.approve, 0.33, 3.2, 1.75)
+  const down = reach(STOP.approve, 0.33, 3.33, BELT + 0.14 + 0.34)
+  return {
+    at: keyframed(t, [[0, ready], [0.05, ready], [0.2, side], [0.72, side], [0.8, ready], [0.87, above], [0.91, down], [0.93, down], [1, ready]]),
+    size: 1,
+    landed: 0,
+  }
+}
+/** Lowers a part onto the tray, then takes the next one from the machine while the belt runs. */
+function lifting(step: Step, t: number): Arm {
+  const stop = STOP[step]
+  const [x, y] = stopAt(stop)
+  const over = (z: number): Point => [x + SPOT[step][0], y + SPOT[step][1], z]
+  const stock = (z: number) => reach(stop, 0.35, 0.55, z)
+  const [ready, down] = [2.3, BELT + 0.14 + HELD]
+  return {
+    hand: keyframed(t, [
+      [0, over(ready)], [0.02, over(ready)], [PLACED, over(down)], [0.15, over(down)], [0.23, over(ready)],
+      [0.27, over(ready)], [0.43, stock(3.2)], [0.51, stock(2.15 + HELD)], [0.53, stock(2.15 + HELD)],
+      [0.6, stock(3.2)], [0.84, over(ready)], [1, over(ready)],
+    ]),
+    holding: t >= TAKEN,
+    taken: t >= TAKEN,
+    refilled: span(t, 0.62, 0.76),
+    blink: span(t, 0.3, 0.315) - span(t, 0.325, 0.34),
+  }
+}
+/** One truck leaves with a finished tray. The next comes up main and backs into the dock. */
+function trucks(t: number): Truck[] {
+  const all: Truck[] = []
+  const gone = clamp((t - 0.02) / 0.27)
+  if (gone < 1) {
+    const driven = 5.3 * gone ** 1.7
+    all.push({ ...onRoad(driven), alpha: 1 - span(driven, 3.2, 5.2), cargo: true })
+  }
+  if (t > 0.26) {
+    const start = 5
+    const up = clamp((t - 0.26) / 0.19)
+    const back = span(t, 0.455, 0.65)
+    if (back) all.push({ ...onRoad(ROAD_TURN * (1 - back)), alpha: 1, cargo: false })
+    else {
+      const left = start * (1 - up) ** 1.7 // still to go to the corner
+      const { at: [x, y], heading } = onRoad(ROAD_TURN)
+      all.push({ at: [x, y + left], heading, alpha: span(t, 0.26, 0.33), cargo: false })
+    }
+  }
+  return all
+}
+
+function momentAt(time: number): Moment {
+  const t = (time / PERIOD) % 1
+  const move = span(t, MOVE[0], MOVE[1])
+  const placed = t >= PLACED
+  const arms = { ingest: lifting("ingest", t), transform: lifting("transform", t), export: lifting("export", t) }
+  const trays = Array.from({ length: 6 }, (_, stop): Tray => {
+    const step = (Object.keys(steps) as Step[]).find((name) => STOP[name] === stop)
+    return {
+      at: along((stop + move) * STEP),
+      z: BELT,
+      alpha: 1,
+      // The last one got its check mark at the end of the loop before.
+      done: stop === STOP.approve ? 6 : stop + (placed ? Math.max(0.01, span(t, PLACED, 0.22)) : 0),
+      adding: step && !placed ? { step, z: arms[step].hand[2] - HELD } : undefined,
+    }
+  })
+  trays[STOP.export].done += span(t, STAMPED, 0.98)
+  // A new, empty tray drops in once the first has moved on.
+  if (t > 0.74)
+    trays.push({ at: stopAt(0), z: BELT + (1 - span(t, 0.74, 0.91)) * 1.1, alpha: span(t, 0.74, 0.82), done: 0 })
+  return {
+    travelled: move * STEP,
+    trays,
+    hands: { intent: writing(STOP.intent, t), rules: writing(STOP.rules, t), approve: stamping(t) },
+    arms,
+    trucks: trucks(t),
+  }
+}
 
 /** A numbered label. Its text is never under 11px on the screen. */
 function label({ text, short, at, shortAt }: (typeof LABELS)[number], i: number) {
@@ -741,27 +969,23 @@ function label({ text, short, at, shortAt }: (typeof LABELS)[number], i: number)
   ctx.fillText(words, left + size * 2.05, cy + 1)
 }
 
-function drawMoment({ travelled, trays, hands, arms, truck: { x, loaded } }: Moment) {
+function drawMoment({ travelled, trays, hands, arms, trucks }: Moment) {
   drawInOrder([
     ...belts(travelled),
-    ...trays.map(({ at, done }) => trayThing(done, at)),
-    person(STOP.intent, hands.intent),
-    page(hands.intent, false),
-    person(STOP.rules, hands.rules),
-    page(hands.rules, true),
-    person(STOP.approve, hands.approve),
-    stamp(hands.approve),
-    ...(Object.keys(steps) as Step[]).flatMap((step) => [machine(step), ...robotThings(step, arms[step])]),
-    ...truck(x, loaded),
+    ...trays.map(trayThing),
+    ...(["intent", "rules", "approve"] as const).flatMap((who) => [person(STOP[who]), reaching(STOP[who], hands[who])]),
+    ...(Object.keys(steps) as Step[]).flatMap((step) => [machine(step, arms[step]), ...robotThings(step, arms[step])]),
+    ...trucks.flatMap(truck),
   ])
   LABELS.forEach(label)
 }
 
 // ---------- Running it. ----------
 
-/** Draws the factory on a canvas and keeps it sized. It only animates while playing and in view. */
+/** Draws the factory on a canvas and keeps it sized. It only draws frames while playing and in view. */
 export function mountFactory(canvas: HTMLCanvasElement) {
   const still = document.createElement("canvas")
+  layer = document.createElement("canvas").getContext("2d")!
   let elapsed = 0
   let last = 0
   let request = 0
@@ -790,7 +1014,7 @@ export function mountFactory(canvas: HTMLCanvasElement) {
   }
   const update = () => {
     cancelAnimationFrame(request)
-    if (!playing || !inView) return
+    if (!playing || !inView || document.hidden) return
     last = performance.now()
     request = requestAnimationFrame(tick)
   }
@@ -799,8 +1023,8 @@ export function mountFactory(canvas: HTMLCanvasElement) {
     if (!width) return
     const density = Math.min(2, window.devicePixelRatio || 1)
     scale = width / WIDTH
-    canvas.width = still.width = Math.round(width * density)
-    canvas.height = still.height = Math.round((width * density * HEIGHT) / WIDTH)
+    canvas.width = still.width = layer.canvas.width = Math.round(width * density)
+    canvas.height = still.height = layer.canvas.height = Math.round((width * density * HEIGHT) / WIDTH)
     prepare(still)
     drawStill()
     draw()
@@ -813,6 +1037,7 @@ export function mountFactory(canvas: HTMLCanvasElement) {
     update()
   })
   views.observe(canvas)
+  document.addEventListener("visibilitychange", update)
   // The lettering is redrawn once its font has loaded.
   void document.fonts.load(font(16)).then(resize)
 
@@ -825,6 +1050,7 @@ export function mountFactory(canvas: HTMLCanvasElement) {
       cancelAnimationFrame(request)
       sizes.disconnect()
       views.disconnect()
+      document.removeEventListener("visibilitychange", update)
     },
   }
 }

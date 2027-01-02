@@ -37,7 +37,6 @@ It succeeds when a hiring manager leaves understanding how human review is kept 
 **Planned, not built**
 - Hosting, for anyone to read.
 - Saving the cost and test coverage of each pipeline, and a tab for each: Cost metrics and Test coverage. Their run buttons will only work locally.
-- An animated graphic of the factory on the main page.
 
 **Constraints**
 - The app never starts a prd run, changes a schedule or shows a pipeline's data.
