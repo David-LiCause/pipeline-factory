@@ -20,7 +20,7 @@ infrastructure/         Terraform. Only the owner changes it
 .agents/skills/         skills, each linked from .claude/skills/
 ```
 
-`cms_medicare_ncd` is the example to follow, and for exports `hugging_face` (a file) or `clinicaltrials_gov` (Supabase).
+`cms_medicare_ncd` is the example to follow, and for exports `clinicaltrials_gov` (Supabase).
 
 ## Commands
 
