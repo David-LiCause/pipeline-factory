@@ -21,7 +21,8 @@ to answer, follow [these rules](../../../standards/docs/process.md#when-nobody-i
 4. **Write the tests first,** one for each rule and each case in `export.md`. See them fail for the right reason.
 5. **Write the export** until they pass.
 6. **Run it in dev:** `make integration-tests name=<pipeline> step=export twice=1`. Compare the row count with the mart
-   after each run, and open the result as its reader would.
+   after each run, and open the result as its reader would. For Supabase in a Claude Code cloud session,
+   [run it in GitHub](../../../standards/docs/export.md#supabase-from-a-cloud-session) instead.
 7. **Set the README's status to `built`,** unless a rule is Blocked.
 8. **Check everything:** `make unit-tests`, then `make metrics name=<pipeline>`.
 9. **Open the pull request** with its template: every export rule's status, the row counts of the mart and both runs, and
@@ -29,7 +30,7 @@ to answer, follow [these rules](../../../standards/docs/process.md#when-nobody-i
 
 ## Stop and ask if
 
-- the destination's login is missing or refused
+- the destination's login is missing or refused. In a cloud session, Supabase's is meant to be missing
 - the README doesn't say who reads the export, and the format depends on it
 
 If the export would pass a size limit, mark the rule Blocked. Don't send part of the data.

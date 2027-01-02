@@ -31,6 +31,22 @@ exposed API schemas.
 
 An export stops if the database passes 400 MB, because the free plan stops at 500 MB.
 
+**Before the first prd export,** give dev its own login. Dev and prd share one today, so a bug in a test could overwrite
+prd tables.
+
+### Supabase from a cloud session
+
+Claude Code cloud sessions can't connect to a database, so GitHub sends the export from the branch:
+
+1. Run ingest and transform in the session, so the `mrt__` tables are in dev.
+2. Push the branch. Its name must start with `claude/`.
+3. Start the export, wait for it to finish, then do it again to check that reruns are safe:
+   `gh workflow run integration-tests.yml --ref main -f name=<pipeline> -f step=export -f branch=<branch>`
+4. Compare the "rows sent" in each log with the mart's row count. `make metrics` can't see these runs, so link to them
+   in the pull request and write "Not measured: ran in GitHub" for the export's cost.
+
+Only do this for code you wrote or have read, because it runs with real logins.
+
 ## Tests
 
 `tests/test_export.py` uses a made-up mart and a local destination: the `mart`, `bucket` and `supabase_db` fixtures in
