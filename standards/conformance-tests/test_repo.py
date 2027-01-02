@@ -78,6 +78,31 @@ def test_integration_tests_can_run_each_step_in_dev():
                 assert job["secrets"][name].startswith("${{ inputs.name == '")
 
 
+@pytest.mark.parametrize("step", ["pipeline", *STEPS])
+def test_a_run_started_by_hand_always_uses_dev(step):
+    workflow = WORKFLOWS[f"run-{step}.yml"]
+    form = workflow["on"]["workflow_dispatch"]["inputs"]
+    called = workflow["on"]["workflow_call"]
+    assert set(form) == set(called["inputs"]) - {"env"}
+    given = []
+    for job in workflow["jobs"].values():
+        # The run workflows pass env on to each other, or to one `make` command.
+        steps = [step["env"] for step in job.get("steps", []) if "env" in step]
+        given += [job["with"]] if "with" in job else steps
+    envs = [values["env"] for values in given if "env" in values]
+    assert envs and set(envs) == {"${{ inputs.env || 'dev' }}"}
+    # A called workflow that waited for its caller's place in the queue would never start.
+    by_hand = f"github.workflow == '{workflow['name']}' && format('{{0}}-dev', inputs.name)"
+    when_called = f"format('{{0}}-{step}', github.run_id)"
+    group = f"${{{{ {by_hand} || {when_called} }}}}"
+    assert workflow["concurrency"] == {"group": group, "queue": "max"}
+    if step == "pipeline":  # it only passes logins on, and the steps below choose
+        return
+    for name, secret in called["secrets"].items():
+        if secret["required"] == "false":  # a login that only one pipeline uses
+            assert all(v[name].startswith("${{ inputs.name == '") for v in given if name in v)
+
+
 def test_only_the_gate_runs_from_main_on_a_pull_request():
     triggers = {name: workflow["on"] for name, workflow in WORKFLOWS.items()}
     assert [name for name, on in triggers.items() if "pull_request_target" in on] == [GATE]
@@ -167,9 +192,9 @@ def test_agents_can_only_start_workflows_that_use_dev():
     for file, workflow in WORKFLOWS.items():
         if "workflow_dispatch" not in workflow["on"]:
             continue
-        uses_dev = all(job.get("with", {}).get("env") == "dev" for job in workflow["jobs"].values())
+        envs = [job.get("with", {}).get("env") for job in workflow["jobs"].values()]
         for name in (file, f"'{workflow['name']}'"):
-            assert refused(f"gh workflow run {name} --ref main") != uses_dev, name
+            assert refused(f"gh workflow run {name} --ref main") == ("prd" in envs), name
 
 
 @pytest.mark.parametrize(
