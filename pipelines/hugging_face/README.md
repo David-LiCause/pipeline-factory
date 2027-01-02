@@ -7,8 +7,8 @@ status: building
 ## Intent
 
 **Purpose:** collect every public model, dataset and Space (hosted demo app) on Hugging Face, with its engagement, to
-find gaps in the market for healthcare AI. It adds a first healthcare label and problem area from each asset's tags
-(T1). A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
+find gaps in the market for healthcare AI. It adds a first healthcare label and problem area from each asset's tags.
+A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
 
 **Sources:**
 - hub-stats, a public copy of the whole Hugging Face catalog: names, tags, dates, downloads and likes, updated daily
@@ -136,6 +136,10 @@ Sends both tables to CSV files in Cloud Storage, for the LangGraph workflow to l
 - **Business rules:** none beyond the above
 
 ## Open questions
+
+> **⚠️ Two questions still need the owner's answers, T1 and M1.** To finish, run
+> `/define-business-rules for hugging_face pipeline` in Claude Code. Don't build the transform or export before then.
+> Lines above that end in `(T1)` or `(M1)` can still change. Everything else is settled.
 
 Counts are from the catalog of January 1, 2027.
 
