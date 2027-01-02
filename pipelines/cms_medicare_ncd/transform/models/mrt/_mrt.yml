@@ -58,7 +58,7 @@ models:
                 field: ncd_id
       - name: benefit_category
         description: Name of the benefit category.
-        data_tests: [not_null]
+        data_tests: [not_null, shared.not_blank]
 
 unit_tests:
   - name: mrt__coverage_determinations_keeps_the_latest_version
