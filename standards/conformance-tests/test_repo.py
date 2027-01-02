@@ -155,10 +155,21 @@ def refused(command: str) -> bool:
     )
 
 
-def test_the_agent_settings_only_refuse():
+def test_the_agent_settings_only_allow_dev_runs():
     settings = json.loads((ROOT / ".claude/settings.json").read_text())
     assert set(settings) == {"$schema", "permissions"}
-    assert set(settings["permissions"]) == {"deny"}
+    assert set(settings["permissions"]) == {"allow", "deny"}
+    # It always uses dev. Anything else added here would run without asking the owner.
+    assert settings["permissions"]["allow"] == ["Bash(gh workflow run integration-tests.yml *)"]
+
+
+def test_agents_can_only_start_workflows_that_use_dev():
+    for file, workflow in WORKFLOWS.items():
+        if "workflow_dispatch" not in workflow["on"]:
+            continue
+        uses_dev = all(job.get("with", {}).get("env") == "dev" for job in workflow["jobs"].values())
+        for name in (file, f"'{workflow['name']}'"):
+            assert refused(f"gh workflow run {name} --ref main") != uses_dev, name
 
 
 @pytest.mark.parametrize(
@@ -173,6 +184,8 @@ def test_the_agent_settings_only_refuse():
         "gh api repos/{owner}/{repo}/actions/runs/1/pending_deployments -f state=approved",
         "gh pr review 12 --approve",
         "gh workflow run schedule-cms_medicare_ncd.yml",
+        "gh workflow run --ref main schedule-cms_medicare_ncd.yml -f full=true",
+        "gh workflow run 'Schedule: cms_medicare_ncd'",
         "gh workflow enable schedule-cms_medicare_ncd.yml",
         "gh run rerun 1 --failed",
         "gh api repos/{owner}/{repo}/actions/workflows/1/dispatches -f ref=main",
@@ -206,6 +219,7 @@ def test_agents_are_refused_what_only_the_owner_does(command):
     [
         "git push -u origin claude/issue-21-demo-build-ingest",
         "git merge origin/main",
+        "gh workflow run integration-tests.yml --ref main -f name=cms_medicare_ncd -f step=ingest",
         "gh api repos/{owner}/{repo}/pulls -f head=claude/x -f base=main -F body=@pr.md",
         "gh api repos/{owner}/{repo}/pulls/12/comments/3/replies -f body=Done",
         "gh api repos/{owner}/{repo}/issues/12/labels -f labels[]=blocked",

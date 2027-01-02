@@ -153,6 +153,9 @@ together.
 GitHub's protections (rulesets, branch protection, environments, Actions permissions and repo settings). They can be
 written other ways, so these stay rules: never do them.
 
+Agents may start `integration-tests.yml`, which always uses dev. They can't rerun a run, because that could restart one in
+prd, so start a new one instead.
+
 ### Claiming a ticket
 
 ```sh
