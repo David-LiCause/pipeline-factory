@@ -7,8 +7,9 @@ status: building
 ## Intent
 
 **Purpose:** collect every public model, dataset and Space (hosted demo app) on Hugging Face, with its engagement, to
-understand the market landscape for healthcare AI. It adds a first healthcare label and problem area from each asset's
-tags. A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both.
+understand the market landscape for healthcare AI. It adds a first healthcare label and use cases from each asset's tags.
+A separate LangGraph workflow reads the exported files from Cloud Storage and makes the final decision on both, with the
+same list of use cases.
 
 **Sources:**
 - hub-stats, a public copy of the whole Hugging Face catalog: names, tags, dates, downloads and likes, updated daily
@@ -17,10 +18,10 @@ tags. A separate LangGraph workflow reads the exported files from Cloud Storage 
 **Schedule:** none. The owner runs it by hand when fresh numbers are needed
 
 **Business questions:**
-- Which healthcare problem areas, once LangGraph has labeled them, get a lot of engagement but have few models, datasets
-  and Spaces?
-- How many assets does each area have, and how much are they used?
-- Does one publisher or asset make up most of an area's engagement, or do its numbers look inflated?
+- Which healthcare use cases, once LangGraph has labeled them, get a lot of engagement but have few models, datasets and
+  Spaces?
+- How many assets does each use case have, and how much are they used?
+- Does one publisher or asset make up most of a use case's engagement, or do its numbers look inflated?
 - How have the number of assets and their engagement changed over time?
 
 ## Data ingest
@@ -32,6 +33,7 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 - Reload everything each run, except the history
 - Stop, and keep the old data, if models, datasets, Spaces or Space links have more than 10% fewer rows than the table
   they replace
+- A first run has nothing to compare with, so it loads whatever is available, with no check
 
 **Limits of the source:**
 - Downloads count the last 30 days, and aren't unique users. Spaces have none
@@ -44,33 +46,29 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 ### src__models
 - **Grain:** one row per model in the latest catalog, as the source gives it
 - **Upstream:** hub-stats models file
-- **Downstream:** mrt__assets
+- **Downstream:** mrt__tag_crosswalk, mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the model's page
-  - On a first run, stop if there are fewer than 3,000,000 (M1)
 
 ### src__datasets
 - **Grain:** one row per dataset
 - **Upstream:** hub-stats datasets file
-- **Downstream:** mrt__assets
+- **Downstream:** mrt__tag_crosswalk, mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the dataset's page
-  - On a first run, stop if there are fewer than 1,100,000 (M1)
 
 ### src__spaces
 - **Grain:** one row per Space
 - **Upstream:** hub-stats spaces file
-- **Downstream:** mrt__assets
+- **Downstream:** mrt__tag_crosswalk, mrt__assets
 - **Business rules:**
   - Add a `url` column with the link to the Space's page
-  - On a first run, stop if there are fewer than 1,400,000 (M1)
 
 ### src__space_links
 - **Grain:** one row per Space and each model or dataset it uses
 - **Upstream:** Hugging Face spaces API
 - **Downstream:** mrt__assets
-- **Business rules:**
-  - On a first run, stop if it's empty (M1)
+- **Business rules:** none beyond the above
 
 ### src__engagement_history
 - **Grain:** one row per asset and catalog date
@@ -86,14 +84,30 @@ Downloads the latest catalog, adds its numbers to a history, and asks the API wh
 
 ## Data transform
 
-Turns the source tables into one table of the assets people use, and one of how their numbers changed.
+Turns the source tables into one table of the assets people use, one of how their numbers changed, and one that maps their
+tags to healthcare use cases.
 
 **Business rules** (apply to every model):
 - Keep only assets with 10 or more likes, or 10,000 or more downloads in the last 30 days, in the latest catalog
 
+### mrt__tag_crosswalk
+- **Grain:** one row per tag and use case, or one row for a tag with no use case
+- **Upstream:** src__models, src__datasets, src__spaces
+- **Downstream:** mrt__assets
+- **Business rules:**
+  - List every tag that an included asset has, healthcare or not, except the platform's own, such as `license:mit`
+  - Show whether the tag is about healthcare, its use case, and how many included assets have it
+  - The use cases are: Clinical decision support, Imaging and diagnostics, Surgery and procedures, Clinical documentation
+    and records, Revenue cycle and payers, Front office and patient access, Hospital operations, Patient engagement and
+    virtual care, Life sciences R&D, Clinical trials and research, and Public and population health
+  - A tag fits a use case if it has one of that use case's words. The words are listed in the SQL
+  - Match whole words only, ignoring case and punctuation: `chest-x-ray` matches "x ray", but `instruct` doesn't match "ct"
+  - Listed exceptions that mean something else, such as `plant-disease`, aren't about healthcare
+  - A general tag, such as `medical`, is about healthcare but has no use case
+
 ### mrt__assets
 - **Grain:** one row per included model, dataset and Space
-- **Upstream:** src__models, src__datasets, src__spaces, src__space_links
+- **Upstream:** src__models, src__datasets, src__spaces, src__space_links, mrt__tag_crosswalk
 - **Downstream:** mrt__asset_history, assets export
 - **Business rules:**
   - Keep one row for a model that the catalog lists twice: the one with the higher trending score
@@ -101,8 +115,9 @@ Turns the source tables into one table of the assets people use, and one of how 
   - Count the Spaces that use each model or dataset, including Spaces below the threshold
   - Mark an asset as suspect if it has 10,000 or more downloads in the last 30 days, and 1 like or none
   - Keep a Space's title and short description, a dataset's whole description, and the models a model was built from
-  - Add whether any of its tags is about healthcare, and the healthcare problem areas those tags map to (T1)
-  - Never leave an asset out because its tags aren't about healthcare
+  - Add whether any of its tags is about healthcare, and every use case those tags map to, from `mrt__tag_crosswalk`
+  - If its tags are about healthcare but fit no use case, label it healthcare and leave the use case empty
+  - The healthcare label and use cases are only extra columns. Never leave an asset out because of its tags
 
 ### mrt__asset_history
 - **Grain:** one row per included asset and catalog date it appears in
@@ -115,7 +130,7 @@ Turns the source tables into one table of the assets people use, and one of how 
 
 ## Data export
 
-Sends both tables to CSV files in Cloud Storage, for the LangGraph workflow to label.
+Sends the assets and their history to CSV files in Cloud Storage, for the LangGraph workflow to label.
 
 **Business rules** (apply to every export):
 - Replace the file each run
@@ -127,30 +142,10 @@ Sends both tables to CSV files in Cloud Storage, for the LangGraph workflow to l
 - **Downstream:** a CSV file in the bucket
 - **Business rules:**
   - Send the ID, type, name, link, publisher, task, tags, dates, text and base models
-  - Send each number, the Spaces using it, the suspect mark, and the healthcare label and problem areas (T1)
+  - Send each number, the Spaces using it, the suspect mark, and the healthcare label and use cases
 
 ### asset_history
 - **Grain:** one row per included asset and catalog date
 - **Upstream:** mrt__asset_history
 - **Downstream:** a CSV file in the bucket
 - **Business rules:** none beyond the above
-
-## Open questions
-
-> **⚠️ Two questions still need the owner's answers, T1 and M1.** To finish, run
-> `/define-business-rules for hugging_face pipeline` in Claude Code. Don't build the transform or export before then.
-> Lines above that end in `(T1)` or `(M1)` can still change. Everything else is settled.
-
-Counts are from the catalog of January 1, 2027.
-
-- **T1. Which tags are about healthcare, and which problem area does each one map to?**
-  - **Found:** the owner wants this mapping in the SQL, as a column and not a filter, and may add other fields to it.
-    Tags are mostly free text from publishers, not a fixed list: the 9,876 included Spaces have 1,911 different ones,
-    and 1,175 of those are used once. Only 1,391 of these Spaces have a tag beyond the platform's own. A rough word
-    match finds 24 healthcare Spaces by tag, and 125 by name, title or short description. The tags of the included models
-    and datasets aren't checked yet
-  - **Suggested:** to be decided, once every included asset's tags are listed
-- **M1. What should a first run check, with no earlier table to compare with?**
-  - **Found:** the owner chose to compare each run with the last one. The first prd run has no last one, and a partial
-    load there would become the baseline
-  - **Suggested:** on a first run only, use the fixed minimums the ingest step has today
