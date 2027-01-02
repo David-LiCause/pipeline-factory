@@ -13,7 +13,7 @@
       "installCommand": "uv export --frozen --only-group app --no-emit-project -q -o /tmp/requirements.txt && uv pip install -r /tmp/requirements.txt",
       "functions": {
         "apps/api/vercel_app.py": {
-          "excludeFiles": "{.agents/**,.claude/**,.github/**,apps/web/**,docs/**,infrastructure/**,notebooks/**,standards/**,**/tests/**,**/pipeline.py,**/*.sql,shared/*/*,shared/checks.py,shared/compare.py,shared/dbt.py,shared/metrics.py,shared/run.py,shared/testing.py}"
+          "excludeFiles": "{.agents/**,.claude/**,.github/**,apps/web/**,docs/**,infrastructure/**,notebooks/**,standards/**,**/tests/**,**/pipeline.py,**/macros/**,shared/*/*,shared/checks.py,shared/compare.py,shared/dbt.py,shared/metrics.py,shared/run.py,shared/testing.py}"
         }
       }
     }

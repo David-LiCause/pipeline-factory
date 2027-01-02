@@ -57,6 +57,23 @@ const steps = [
       "Ask about anything the README doesn't cover, instead of guessing",
     ],
   },
+  {
+    title: "5. Human: review and merge",
+    text: "Review each pull request, within the narrow scope above.",
+    parts: ["Review the narrow human scope", "If required, approve changes to standards or protected files", "Merge"],
+  },
+]
+
+// What makes data pipelines harder than most software, also from the root README.
+const challenges = [
+  {
+    title: "Failures are often silent",
+    text: "A pipeline can run without errors, pass its tests and still be wrong, because it rests on an assumption nobody agreed to, such as how duplicates are handled.",
+  },
+  {
+    title: "Requirements depend on the data",
+    text: "Many decisions can't be made up front, because the questions only come up once the data is loaded and explored.",
+  },
 ]
 
 function Overview() {
@@ -66,8 +83,8 @@ function Overview() {
         Pipeline Factory
       </h1>
       <p className="mt-4 max-w-[65ch] text-name text-quiet">
-        A personal software factory for building data pipelines with dlt, dbt and BigQuery. Every
-        pipeline has the same steps: ingest, transform and, if needed, export.
+        A personal software factory for building scalable data pipelines with dlt, dbt, and
+        BigQuery.
       </p>
 
       {/* The graphics and steps share one left edge, indented from the headings. The drawing has a little
@@ -76,19 +93,31 @@ function Overview() {
         <FactoryGraphic />
       </div>
 
-      <h2 className="mt-16 text-section font-medium">Human review scope</h2>
+      <h2 className="mt-16 text-section font-medium">Development process</h2>
       <p className="mt-1 max-w-[65ch] text-detail text-quiet">
-        Each pipeline's README defines its intent and business rules in plain language. People review
-        the README and the cost and test coverage metrics. AI builds and maintains the code and tests
-        to match.
+        Pipelines share a consistent architecture, and human review is narrowed to the scope shown
+        below, while AI builds and maintains the code. Strict conformance tests keep it that way over
+        time.
       </p>
       <ReviewScope />
 
       <h2 className="mt-16 text-section font-medium">How it works</h2>
       <p className="mt-1 max-w-[65ch] text-detail text-quiet">
-        Many questions about a pipeline only come up once its data is loaded. So people define the
-        requirements in two rounds, before and after AI explores the data. Each step ends in a pull
-        request, which a person reviews and merges.
+        Two challenges make it harder to turn intent into working code for data pipelines than for
+        most software:
+      </p>
+      <dl className="mt-5 max-w-[35rem] space-y-4 text-detail sm:ml-8 lg:ml-10">
+        {challenges.map(({ title, text }) => (
+          <div key={title}>
+            <dt className="font-medium">{title}</dt>
+            <dd className="mt-0.5 text-quiet">{text}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="mt-5 max-w-[65ch] text-detail text-quiet">
+        So each pipeline starts with a high-level intent, then AI builds the data loading and profiles
+        the data, and then people define the business rules that the pipeline is built from. It runs on
+        Claude Skills, GitHub issue templates and GitHub Actions.
       </p>
       {/* A line down the left fills as the reader scrolls, and each step arrives as it gets there. */}
       <div className="relative mt-8 max-w-[35rem] sm:ml-8 lg:ml-10">

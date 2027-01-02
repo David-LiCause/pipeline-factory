@@ -8,6 +8,14 @@ import { useGitHubRun, type Check } from "@/api/metrics"
 import { RunStatus } from "@/components/RunStatus"
 import { Button } from "@/components/ui"
 
+/** The run that both the Cost metrics and Integration tests tabs start. */
+export const WHOLE_RUN = {
+  check: "cost",
+  label: "Run in dev",
+  confirm:
+    "This runs the whole pipeline in dev, on GitHub Actions. It can cost money, and all queries share a limit of about 30 GiB a day.",
+} as const
+
 const LARGE = "min-h-11 px-5 text-name"
 
 export function useRunControls({

@@ -1,12 +1,13 @@
 // The Cost metrics tab: what each step of one run cost, and 1, 10 and 100 runs in total. Only the cost
 // of 1 is measured; the others multiply it. A run with a failed step, or one without a cost, has no
-// total, because it would look complete.
+// total, because it would look complete. What the cost leaves out is in standards/docs/testing.md, not
+// on the page.
 
 import type { ReactNode } from "react"
 
 import { useMetrics, type CostRun, type StepCost } from "@/api/metrics"
 import type { Step } from "@/api/pipelines"
-import { useRunControls } from "@/components/RunControls"
+import { useRunControls, WHOLE_RUN } from "@/components/RunControls"
 import { ErrorText, GitHubRunLink, Notice, Quiet, ResultsHead, Status, WarnText } from "@/components/ui"
 import { capitalized, dateTime, dollars } from "@/lib/format"
 import { cx } from "@/lib/utils"
@@ -18,10 +19,7 @@ export function CostView({ name }: { name: string }) {
   const cost = metrics.data?.cost
   const controls = useRunControls({
     name,
-    check: "cost",
-    label: "Run in dev",
-    confirm:
-      "This runs the whole pipeline in dev, on GitHub Actions. It can cost money, and all queries share a limit of about 30 GiB a day.",
+    ...WHOLE_RUN,
     canRun: !metrics.data?.problem && !!metrics.data?.can_run.includes("cost"),
     loading: metrics.isFetching,
     lastSavedAt: cost?.last_saved_at,
@@ -34,7 +32,7 @@ export function CostView({ name }: { name: string }) {
     <section aria-labelledby="results-title" className="max-w-5xl">
       <ResultsHead
         title="Cost per run"
-        intro="What BigQuery charged for this pipeline's queries. Storage, GitHub and Supabase aren't included."
+        intro="What it costs to run this pipeline, step by step."
         button={controls.button}
         note={run?.env === "prd" ? "Always uses dev, so it won't change the prd results below." : "Always uses dev."}
       />

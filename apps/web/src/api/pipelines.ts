@@ -9,7 +9,7 @@ export type Step = "ingest" | "transform" | "export"
 export interface PipelineSummary {
   name: string // its folder, such as "cms_medicare_ncd"
   purpose: string // plain text, on one line
-  status: "building" | "built"
+  in_progress: boolean // a step that the README plans has no code yet
   approved: boolean // false with a "Proposed by AI" note or open questions in the README
   steps_built: Step[] // in order
 }
@@ -17,7 +17,8 @@ export interface PipelineSummary {
 export interface GraphNode {
   id: string // unique in the graph, such as "ingest:src__ncd_trkg"
   label: string // plain text
-  kind: "source" | Step | "destination"
+  // "intermediate" is a stg or int model: part of transform, but only in the code
+  kind: "source" | Step | "intermediate" | "destination"
 }
 
 /** Data moves from one node to another. Both are node IDs. */
@@ -27,12 +28,11 @@ export interface GraphEdge {
 }
 
 export interface Graph {
-  nodes: GraphNode[] // sources first, then each step in order, then destinations
+  nodes: GraphNode[] // in the order source, ingest, intermediate, transform, export, destination
   edges: GraphEdge[]
 }
 
 export interface PipelineDetail extends PipelineSummary {
-  schedule: string // as the README has it, on one line
   readme: string // Markdown, without its header block. It still has the title and the note under it
   graph: Graph
 }

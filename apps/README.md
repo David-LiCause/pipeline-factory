@@ -4,7 +4,7 @@ Shows what Pipeline Factory is and what it has built. The main page explains wha
 built, then lists the pipelines. Each pipeline has its own page, with its README, a graph of its data flow, what a run
 costs and how much of it is tested.
 
-Cost and test coverage come from the [saved results](../standards/docs/testing.md#saved-results) in Supabase. Everything
+Cost and test results come from the [saved results](../standards/docs/testing.md#saved-results) in Supabase. Everything
 else comes from the files in this repo.
 
 ## Run it
@@ -20,7 +20,7 @@ make app                   # then open http://localhost:5173. Ctrl+C stops it
 
 **Two things are optional:**
 
-- **To see cost and test coverage,** set `METRICS_DATABASE_URL` in `.env`, with the login that can only read the results.
+- **To see cost and test results,** set `METRICS_DATABASE_URL` in `.env`, with the login that can only read the results.
   Without it, those two tabs say that the app isn't connected.
 - **To use the run buttons,** sign in to GitHub with `gh auth login`.
 
@@ -30,8 +30,8 @@ They only appear with `make app`, for a pipeline that has the code they need.
 
 | Tab | Starts | |
 | --- | --- | --- |
-| **Cost metrics** | `integration-tests.yml` | Runs the whole pipeline in dev. It asks first, because it uses the shared limit of about 30 GiB a day |
-| **Test coverage** | `save-metrics.yml` | Runs the tests, and uses no BigQuery |
+| **Cost metrics** and **Integration tests** | `integration-tests.yml` | Runs the whole pipeline in dev. It asks first, because it uses the shared limit of about 30 GiB a day |
+| **Unit tests** and **Data tests** | `save-metrics.yml` | Runs the Python tests and counts the dbt models that have tests. Uses no BigQuery |
 
 The app can't start anything else, and no prd run. It always starts from `main`, and only passes on the pipeline's name.
 The API refuses a request from another website, and the hosted app refuses them all. The code is in
@@ -42,7 +42,7 @@ The API refuses a request from another website, and the hosted app refuses them 
 | Folder | What's in it |
 | --- | --- |
 | `web/` | The frontend: React, TypeScript, Vite and Tailwind. Pages are in `src/pages/`, and colors and motion in `src/index.css` |
-| `api/` | The backend: FastAPI. It finds the pipelines and reads their READMEs with `shared/readme.py`, and reads the saved results. `local.py` starts it for `make app`, and `vercel_app.py` on Vercel |
+| `api/` | The backend: FastAPI. It finds the pipelines and reads their READMEs with `shared/readme.py`, the intermediate tables from their dbt code, and the saved results. `local.py` starts it for `make app`, and `vercel_app.py` on Vercel |
 | `supabase/` | The database tables for run costs and test coverage. [GitHub saves to them](../standards/docs/testing.md#saved-results), and the API reads them |
 
 [`DESIGN.md`](../DESIGN.md) says how the app looks, and [`PRODUCT.md`](../PRODUCT.md) who it's for.

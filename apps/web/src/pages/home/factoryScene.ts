@@ -90,12 +90,13 @@ function along(distance: number): Flat {
 }
 const stopAt = (stop: number) => along(stop * STEP)
 
-/** The four steps on the main page. On small screens a label is short, bigger and at its second place. */
+/** The five steps on the main page. On small screens a label is short, bigger and at its second place. */
 const LABELS: { text: string; short: string; at: Flat; shortAt: Flat }[] = [
   { text: "Human: define intent", short: "Intent", at: [118, 200], shortAt: [116, 246] },
   { text: "AI: build ingest", short: "Ingest", at: [278, 134], shortAt: [206, 152] },
   { text: "Human: define business rules", short: "Rules", at: [440, 48], shortAt: [430, 62] },
   { text: "AI: build transform and export", short: "Transform, export", at: [770, 122], shortAt: [770, 152] },
+  { text: "Human: review and merge", short: "Review", at: [1040, 270], shortAt: [1060, 290] },
 ]
 
 /** A spot beside a stop. `aside` runs away from the building's back corner, `out` away from the wall. */

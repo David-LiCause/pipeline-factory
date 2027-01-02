@@ -42,7 +42,7 @@ def runs_allowed(request: Request) -> bool:
 def checks_for(pipeline: PipelineDetail) -> list[Check]:
     """What can be measured. A whole run needs a transform, and coverage needs some code."""
     built = pipeline.steps_built
-    checks: list[Check] = ["cost"] if {"ingest", "transform"} <= set(built) else []
+    checks: list[Check] = ["cost"] if metrics.has_whole_run(built) else []
     return [*checks, "coverage"] if built else checks
 
 
@@ -52,16 +52,18 @@ Pipeline = Annotated[PipelineDetail, Depends(find_pipeline)]
 @router.get("/metrics")
 async def get_metrics(request: Request, pipeline: Pipeline) -> Metrics:
     """The results, or why they can't be read. That isn't an error, so the page still works."""
-    problem = cost = coverage = None
+    problem = cost = coverage = integration = None
     try:
         reading = asyncio.to_thread(metrics.read, pipeline.name, pipeline.steps_built)
-        cost, coverage = await asyncio.wait_for(reading, READ_SECONDS)
+        cost, coverage, integration = await asyncio.wait_for(reading, READ_SECONDS)
     except database.Unavailable as error:
         problem = str(error)
     except TimeoutError:
         problem = "The saved results took too long to load."
     can_run = checks_for(pipeline) if runs_allowed(request) else []
-    return Metrics(problem=problem, cost=cost, coverage=coverage, can_run=can_run)
+    return Metrics(
+        problem=problem, cost=cost, coverage=coverage, integration=integration, can_run=can_run
+    )
 
 
 @router.get("/runs/{check}", dependencies=[Depends(check_may_run)])

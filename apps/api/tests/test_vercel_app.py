@@ -1,7 +1,8 @@
 """The hosted API has only the files that `vercel.json` keeps, and the `app` group's packages. It
 must show the same as the full repo, but never start a run.
 
-A missing file wouldn't cause an error: each pipeline would just show fewer built steps.
+A missing file wouldn't cause an error: each pipeline would just show fewer built steps
+or tables.
 """
 
 import json

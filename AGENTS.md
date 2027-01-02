@@ -26,8 +26,8 @@ infrastructure/         Terraform. Only the owner changes it
 
 | Pipeline | What it has | Status |
 | --- | --- | --- |
-| [`cms_medicare_ncd`](pipelines/cms_medicare_ncd/README.md) | What Medicare covers nationally | README waiting for the owner's answers. Not in prd yet |
-| [`clinicaltrials_gov`](pipelines/clinicaltrials_gov/README.md) | Sepsis trials | README waiting for the owner's answers. Not in prd yet |
+| [`cms_medicare_ncd`](pipelines/cms_medicare_ncd/README.md) | What Medicare covers nationally | Built. Not in prd yet |
+| [`clinicaltrials_gov`](pipelines/clinicaltrials_gov/README.md) | Sepsis trials | Built. Not in prd yet |
 
 ## Setup
 

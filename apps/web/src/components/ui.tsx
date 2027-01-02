@@ -1,16 +1,11 @@
 // The app's building blocks (see DESIGN.md): record cards, the page heading, metric
-// cards, tabs, buttons, tags, call-outs and the small text states. Pages compose these and
+// cards, tabs, buttons, call-outs and the small text states. Pages compose these and
 // use the token roles in index.css, never raw colours.
 
 import {
   RiCheckLine,
   RiCloseLine,
-  RiDownloadLine,
-  RiErrorWarningLine,
-  RiFlowChart,
-  RiShuffleLine,
-  RiUploadLine,
-  type RemixiconComponentType,
+  RiDatabase2Line,
 } from "@remixicon/react"
 import { useEffect, useRef, type ComponentPropsWithoutRef, type ReactNode } from "react"
 import { Link, type To } from "react-router"
@@ -18,17 +13,11 @@ import { Link, type To } from "react-router"
 import { Button as TremorButton, type ButtonProps } from "@/components/tremor/Button"
 import { cx, focusRing } from "@/lib/utils"
 
-/** The step of a pipeline that a tag or metric is about. Each has its own tint and icon, the same everywhere. */
+/** The step of a pipeline that a metric is about. Each has its own tint, the same everywhere. */
 export type Kind = "ingest" | "transform" | "export"
 
-export const kindIcons: Record<Kind, RemixiconComponentType> = {
-  ingest: RiDownloadLine,
-  transform: RiShuffleLine,
-  export: RiUploadLine,
-}
-
-/** A pipeline contains all three steps, so its icon has no tint. */
-export const pipelineIcon = RiFlowChart
+/** A pipeline contains all three steps, so its card's icon is green, not the tint of one step. */
+export const pipelineIcon = RiDatabase2Line
 
 /** A small, quiet label. */
 export function Label({ children, className }: { children: ReactNode; className?: string }) {
@@ -69,7 +58,10 @@ export function Card({
         )}
       >
         <span className="flex items-center gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-control border border-rule bg-surface text-quiet">
+          <span
+            data-kind="pipeline"
+            className="flex size-8 shrink-0 items-center justify-center rounded-control border border-kind-rule bg-kind-fill text-kind-mark"
+          >
             <Icon className="size-4" aria-hidden />
           </span>
           <span className="min-w-0 text-name font-medium [overflow-wrap:anywhere]">{name}</span>
@@ -242,23 +234,8 @@ export function Tabs({
   )
 }
 
-/** A small tinted tag that names a type. */
-export function Tag({ kind }: { kind: Kind }) {
-  const Icon = kindIcons[kind]
-  return (
-    <span
-      data-kind={kind}
-      className="inline-flex items-center gap-1 rounded-md border border-kind-rule bg-kind-fill px-1.5 text-label font-medium whitespace-nowrap text-kind-text"
-    >
-      <Icon className="size-3 text-kind-mark" aria-hidden />
-      {kind}
-    </span>
-  )
-}
-
 const statuses = {
   pass: { icon: RiCheckLine, color: "text-pass" },
-  attention: { icon: RiErrorWarningLine, color: "text-attention" },
   fail: { icon: RiCloseLine, color: "text-fail" },
 }
 

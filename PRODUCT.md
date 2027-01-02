@@ -13,26 +13,26 @@ web
 
 ## Product Purpose
 
-Pipeline Factory is a personal software factory for building data pipelines with dlt, dbt and BigQuery. The app shows how the factory works and what it has built.
+Pipeline Factory is a personal software factory for building scalable data pipelines with dlt, dbt, and BigQuery. The app shows how the factory works and what it has built.
 
 It succeeds when the maintainer can quickly check what the factory has built, and when another developer leaves understanding how human review is kept narrow and how to start from the repo.
 
 ## Positioning
 
 1. **Narrow human review (first priority).** People review each pipeline's README, which holds its intent, data flow and business rules, and its cost and test coverage metrics. AI builds and maintains the code and tests.
-2. **Proven by real pipelines (second priority).** The app shows each pipeline as it is, including what isn't built or approved yet.
+2. **Proven by real pipelines (second priority).** The app shows each pipeline as it is, including what is still being built. Its README tab shows any questions the owner still has to answer.
 
 ## Operating Context
 
 - The app is hosted on Vercel for anyone to read, and runs locally with `make app`.
 - It reads the pipelines' READMEs from the repo, and the saved cost and test coverage results from Supabase. Visitors need no login.
-- The development process has four steps: a person defines the intent, AI builds the ingest step and explores the data, a person defines the business rules, and AI builds the transform and export steps. Each step ends in a pull request, which a person reviews and merges.
+- The development process has five steps: a person defines the intent, AI builds the ingest step and explores the data, a person defines the business rules, AI builds the transform and export steps, and a person reviews and merges. Steps 1 to 4 each end in a pull request, which step 5 applies to.
 
 ## Capabilities and Constraints
 
 **Built**
-- **Main page:** one scrolling page with an overview (description, animated factory, human review scope and how it works), then a card for each pipeline. It is the landing page.
-- **Pipeline pages:** purpose, status, schedule and a link to GitHub, then four tabs: README, Data flow, Cost metrics and Test coverage. The run buttons on the last two only work locally.
+- **Main page:** one scrolling page with an overview (description, animated factory, development process with its human and AI scope, and how it works), then a card for each pipeline. It is the landing page.
+- **Pipeline pages:** purpose, whether it is still being built, and a link to GitHub, then six tabs: README, Graph, Cost metrics, Integration tests, Data tests and Unit tests. The run buttons on the last four only work locally.
 
 **Constraints**
 - The app never starts a prd run, changes a schedule or shows a pipeline's data.

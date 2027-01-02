@@ -1,4 +1,4 @@
-// The Data flow tab: where a pipeline's data comes from, the tables and exports it becomes, and
+// The Graph tab: where a pipeline's data comes from, the tables and exports it becomes, and
 // where it goes. Drawn from the API's graph, with the same content as text below it.
 
 import type { Graph, GraphNode } from "@/api/pipelines"
@@ -8,6 +8,7 @@ import { cx, focusRing } from "@/lib/utils"
 const kindNames: Record<GraphNode["kind"], string> = {
   source: "Source",
   ingest: "Ingest",
+  intermediate: "Intermediate",
   transform: "Transform",
   export: "Export",
   destination: "Destination",
@@ -17,7 +18,7 @@ export function DataFlowView({ graph }: { graph: Graph }) {
   return (
     <div className="pt-6">
       <p className="max-w-[65ch] text-detail text-quiet">
-        How data moves through this pipeline, from the Upstream and Downstream lines of its README.
+        This pipeline's tables and dbt models, and how data flows through them from source to destination.
       </p>
       <div className="mt-4 rounded-card border border-rule bg-panel p-4 sm:p-6">
         <MermaidGraph source={toMermaid(graph)} label="Data flow graph. The same content is below, as text." />
@@ -73,7 +74,7 @@ function toMermaid(graph: Graph): string {
 /** Each node's column: as far left as its step allows, and to the right of everything it reads. Without
  *  this, Mermaid puts two tables of the same step in different columns. */
 function columns({ nodes, edges }: Graph): Record<string, number> {
-  const first = { source: 0, ingest: 1, transform: 2, export: 3, destination: 0 }
+  const first = { source: 0, ingest: 1, intermediate: 2, transform: 2, export: 3, destination: 0 }
   const column = Object.fromEntries(nodes.map((n) => [n.id, first[n.kind]]))
   // One round for each node is enough, and stops if a README's lines go in a circle.
   for (const _ of nodes) for (const e of edges) column[e.target] = Math.max(column[e.target], column[e.source] + 1)

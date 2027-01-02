@@ -1,4 +1,4 @@
-"""Turns a pipeline's saved results into what its Cost metrics and Test coverage tabs show."""
+"""Turns a pipeline's saved results into what its Cost metrics and test tabs show."""
 
 from typing import get_args
 
@@ -8,6 +8,8 @@ from pipeline_factory_api.contracts.metrics import (
     CostRun,
     Coverage,
     CoverageRun,
+    Integration,
+    IntegrationRun,
     StepCost,
     TestsRun,
 )
@@ -39,30 +41,44 @@ QUERIES = {
 }
 
 
-def read(pipeline: str, built: list[Step]) -> tuple[Cost, Coverage]:
+def read(pipeline: str, built: list[Step]) -> tuple[Cost, Coverage, Integration]:
     found = database.read(QUERIES, {"pipeline": pipeline})
-    return cost(found["steps"], built), coverage(found["last_tests"], found["last_coverage"])
+    return (
+        cost(found["steps"], built),
+        coverage(found["last_tests"], found["last_coverage"]),
+        integration(found["steps"], built),
+    )
+
+
+def has_whole_run(built: list[Step]) -> bool:
+    """Whether there's enough code to run from end to end. Not every pipeline has an export."""
+    return {"ingest", "transform"} <= set(built)
 
 
 def cost(rows: list[dict], built: list[Step]) -> Cost:
     """The last complete run, from prd if it has any results. `rows` has the newest first."""
     env = "prd" if any(row["env"] == "prd" for row in rows) else "dev"
-    groups: dict[str, list[dict]] = {}
-    for row in rows:
-        if row["env"] == env:
-            # Each step is its own job, and the link to the GitHub run ties them together.
-            groups.setdefault(row["actions_url"] or row["id"], []).append(row)
-    runs = sorted(
-        (cost_run(group, built) for group in groups.values()),
-        key=lambda run: run.started_at,
-        reverse=True,
-    )
+    runs = github_runs(rows, env, built)
     last = runs[0] if runs else None
     shown = next((run for run in runs if run.total_usd is not None), last)
     return Cost(
         run=shown,
         newer=None if shown is last else last,
         last_saved_at=rows[0]["started_at"] if rows else None,
+    )
+
+
+def github_runs(rows: list[dict], env: str, built: list[Step]) -> list[CostRun]:
+    """The runs in dev or prd, newest first."""
+    groups: dict[str, list[dict]] = {}
+    for row in rows:
+        if row["env"] == env:
+            # Each step is its own job, and the link to the GitHub run ties them together.
+            groups.setdefault(row["actions_url"] or row["id"], []).append(row)
+    return sorted(
+        (cost_run(group, built) for group in groups.values()),
+        key=lambda run: run.started_at,
+        reverse=True,
     )
 
 
@@ -86,6 +102,31 @@ def cost_run(rows: list[dict], built: list[Step]) -> CostRun:
         steps=steps,
         missing=missing,
         total_usd=sum(s.cost_usd for s in steps) if complete else None,
+    )
+
+
+def integration(rows: list[dict], built: list[Step]) -> Integration:
+    """The last run of the whole pipeline in dev, because integration tests never use prd.
+
+    A single step can be run on its own too. If it passes, it says nothing about the whole pipeline,
+    so it doesn't replace an earlier result.
+    """
+    if not has_whole_run(built):
+        return Integration(run=None, newer=None)
+    runs = [integration_run(run) for run in github_runs(rows, "dev", built)]
+    last = runs[0] if runs else None
+    shown = next((run for run in runs if run.status != "incomplete"), last)
+    return Integration(run=shown, newer=None if shown is last else last)
+
+
+def integration_run(run: CostRun) -> IntegrationRun:
+    failed = [step.step for step in run.steps if step.status == "failed"]
+    return IntegrationRun(
+        status="failed" if failed else "incomplete" if run.missing else "passed",
+        started_at=run.started_at,
+        actions_url=run.actions_url,
+        failed=failed,
+        missing=run.missing,
     )
 
 

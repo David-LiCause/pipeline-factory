@@ -1,25 +1,46 @@
-// The Test coverage tab: how much of a pipeline's code its tests cover, from the last results saved on
-// main. The results stay up while a run is going.
-
-import type { ReactNode } from "react"
+// The Unit tests and Data tests tabs, from the last results saved on main. One run measures both. The
+// results stay up while a run is going.
 
 import { useMetrics, type CoverageRun } from "@/api/metrics"
+import { ResultTable, type Result } from "@/components/ResultTable"
 import { useRunControls } from "@/components/RunControls"
 import { ErrorText, GitHubRunLink, Notice, Quiet, ResultsHead, Status, WarnText } from "@/components/ui"
 import { dateTime } from "@/lib/format"
 
-export function CoverageView({ name }: { name: string }) {
+const RUN_NOTE = "Runs on GitHub Actions, and uses no BigQuery."
+
+const tabs = {
+  unit: {
+    title: "Unit tests",
+    intro: "Tests of the Python code that loads and exports the data. They use made-up data. Measured on each merge to main.",
+    button: "Run tests",
+    note: `Also updates Data tests. ${RUN_NOTE}`,
+    rows: unitRows,
+  },
+  // Only which models have tests is saved, not whether the tests passed, so nothing here may say so.
+  data: {
+    title: "Data tests",
+    intro:
+      "How many dbt models have tests: data tests on the real tables, or unit tests of the SQL. These are counts, not results. The tests run with the transform step. Counted on each merge to main.",
+    button: "Count again",
+    note: `Also updates Unit tests. ${RUN_NOTE}`,
+    rows: dataRows,
+  },
+}
+
+export function CoverageView({ name, show }: { name: string; show: keyof typeof tabs }) {
+  const tab = tabs[show]
   const metrics = useMetrics(name)
   const coverage = metrics.data?.coverage
   const controls = useRunControls({
     name,
     check: "coverage",
-    label: "Run tests",
+    label: tab.button,
     canRun: !metrics.data?.problem && !!metrics.data?.can_run.includes("coverage"),
     loading: metrics.isFetching,
     lastSavedAt: (coverage?.newer ?? coverage?.run)?.started_at,
   })
-  if (metrics.isPending) return <div className="pt-6"><Quiet>Loading the test coverage…</Quiet></div>
+  if (metrics.isPending) return <div className="pt-6"><Quiet>Loading the results…</Quiet></div>
   if (metrics.error) return <div className="pt-6"><ErrorText>{metrics.error.message}</ErrorText></div>
 
   const run = coverage?.run
@@ -27,19 +48,19 @@ export function CoverageView({ name }: { name: string }) {
   return (
     <section aria-labelledby="results-title" className="max-w-5xl">
       <ResultsHead
-        title="Test coverage"
-        intro="How much of this pipeline's code is tested. Measured on each merge to main."
+        title={tab.title}
+        intro={tab.intro}
         button={controls.button}
-        note="Runs on GitHub Actions, and uses no BigQuery."
+        note={tab.note}
       />
       {controls.panel}
-      {metrics.data.problem && <Notice title="Test coverage can't be shown">{metrics.data.problem}</Notice>}
+      {metrics.data.problem && <Notice title="The results can't be shown">{metrics.data.problem}</Notice>}
       {coverage && !run && !newer && (
         <Notice title="Not measured yet">The first results are saved once this pipeline has code on main.</Notice>
       )}
       {run && (
         <>
-          <ResultTable run={run} />
+          <ResultTable rows={tab.rows(run)} />
           <p className="mt-3 text-detail text-quiet">
             Measured on {dateTime(run.started_at)}. {run.actions_url && <GitHubRunLink url={run.actions_url} />}
           </p>
@@ -55,18 +76,9 @@ export function CoverageView({ name }: { name: string }) {
   )
 }
 
-/** One row per result: its name and what it means, then the result in large figures. */
-function ResultTable({ run }: { run: CoverageRun }) {
+function unitRows(run: CoverageRun): Result[] {
   const tests = run.tests_passed + run.tests_failed
-  const models = (count: number | null) => (run.models_total === null ? null : `${count} of ${run.models_total}`)
-  const rows: { label: string; about: string; value: string | null; none: string; detail?: ReactNode }[] = [
-    {
-      label: "Python coverage",
-      about: "Lines of ingest and export code that the tests run",
-      value: run.lines_total ? `${Math.round((100 * run.lines_covered) / run.lines_total)}%` : null,
-      none: "No Python code",
-      detail: <span className="text-quiet">{run.lines_covered.toLocaleString()} of {run.lines_total.toLocaleString()} lines</span>,
-    },
+  return [
     {
       label: "Tests passed",
       about: "Python tests",
@@ -77,38 +89,29 @@ function ResultTable({ run }: { run: CoverageRun }) {
         : <Status status="pass">All passed</Status>,
     },
     {
-      label: "Models tested",
-      about: "dbt models and snapshots with at least one test",
+      label: "Python coverage",
+      about: "Lines of ingest and export code that the tests run",
+      value: run.lines_total ? `${Math.round((100 * run.lines_covered) / run.lines_total)}%` : null,
+      none: "No Python code",
+      detail: <span className="text-quiet">{run.lines_covered.toLocaleString()} of {run.lines_total.toLocaleString()} lines</span>,
+    },
+  ]
+}
+
+function dataRows(run: CoverageRun): Result[] {
+  const models = (count: number | null) => (run.models_total === null ? null : `${count} of ${run.models_total}`)
+  return [
+    {
+      label: "Models with tests",
+      about: "dbt models and snapshots with at least one data test or unit test",
       value: models(run.models_tested),
       none: "No transform",
     },
     {
-      label: "Keys tested",
+      label: "Models with a tested key",
       about: "dbt models and snapshots with a key tested as unique and not null",
       value: models(run.keys_tested),
       none: "No transform",
     },
   ]
-  return (
-    <table aria-labelledby="results-title" className="w-full max-w-2xl border-collapse text-left text-detail tabular-nums">
-      <tbody>
-        {rows.map(({ label, about, value, none, detail }) => (
-          <tr key={label} className="align-top">
-            <th scope="row" className="border-b border-rule py-3 pr-4 font-normal sm:pr-6">
-              <span className="block font-medium">{label}</span>
-              <span className="block text-quiet">{about}</span>
-            </th>
-            <td className="border-b border-rule py-3 text-right whitespace-nowrap">
-              {value === null ? <span className="text-quiet">{none}</span> : (
-                <>
-                  <span className="block text-xl/6 font-medium">{value}</span>
-                  {detail && <span className="mt-0.5 block">{detail}</span>}
-                </>
-              )}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
 }
