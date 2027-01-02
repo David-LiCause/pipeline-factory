@@ -14,7 +14,7 @@
 
 .PHONY: unit-tests lint ruff-check ruff-format pytest dbt-checks dbt-parse sql-style \
 	conformance-tests metrics compare run-ingest run-transform run-export run-pipeline \
-	integration-tests
+	integration-tests app
 
 # Options reach the command as shell variables ($$name), never as pasted text, so they can't run code.
 # shared.run checks them all, including whether prd is allowed.
@@ -81,3 +81,15 @@ run-pipeline: ## All three, in order
 integration-tests: ## Run a pipeline, or one step of it, against the real services. Always in dev
 	@$(call run,"$${step:-pipeline}",dev)
 	$(if $(filter 1,$(twice)),@$(call run,"$${step:-pipeline}",dev))
+
+# The web app
+
+# Needs no login or .env. First time: npm --prefix apps/web ci
+# The API is on port 8000, and the web app passes /api on to it. If either one stops, so does the
+# other.
+app: ## Start the web app on http://localhost:5173. Ctrl+C stops it
+	@trap 'trap - EXIT INT TERM; kill 0' EXIT INT TERM; \
+	(uv run python -m uvicorn pipeline_factory_api.main:app --app-dir apps/api/src --port 8000 \
+		--reload --reload-dir apps/api/src --reload-dir shared; kill 0) & \
+	(npm --prefix apps/web run dev -- --strictPort; kill 0) & \
+	wait

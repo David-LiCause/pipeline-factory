@@ -24,11 +24,12 @@ dev unless told otherwise, and only GitHub Actions on `main` can use prd.
 | `make integration-tests name=<pipeline>` | The same, always in dev. `step=ingest` runs one step, and `twice=1` runs it again |
 | `make metrics name=<pipeline>` | Cost and test coverage, for the pull request |
 | `make compare name=<pipeline> since=<time>` | What changed in its dev tables since then. See [below](#before-and-after) |
+| `make app` | Starts the web app on this machine, with no login needed. Ctrl+C stops it |
 
 `full=1` drops saved state and redoes everything.
 
-**Without a partner:** the parts of `unit-tests`, `metrics` and `compare` have no workflow. `pr-checks.yml`, the approval
-gate and the schedules have no command, because they only make sense in GitHub.
+**Without a partner:** the parts of `unit-tests`, `metrics`, `compare` and `app` have no workflow. `pr-checks.yml`, the
+approval gate and the schedules have no command, because they only make sense in GitHub.
 
 ## Dev runs
 
