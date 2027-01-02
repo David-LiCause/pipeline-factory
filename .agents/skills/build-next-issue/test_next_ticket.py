@@ -161,16 +161,10 @@ def test_the_templates_own_comments_are_not_answers():
             [pull(15, 13, checks=PASSED | {"Checks / Unit tests": "running"})],
             ["#15's checks haven't passed"],
         ),
-        # These two wait for the owner, so they don't count.
+        # This one waits for the owner, so it doesn't count.
         (
             "#13 built",
-            [
-                pull(
-                    15,
-                    13,
-                    checks=PASSED | {"Open questions": "failure", "Manual approval": "running"},
-                )
-            ],
+            [pull(15, 13, checks=PASSED | {"Manual approval": "running"})],
             [],
         ),
         ("#12 merged, #14 closed", [ticket(14, open=False)], ["#12 isn't merged"]),

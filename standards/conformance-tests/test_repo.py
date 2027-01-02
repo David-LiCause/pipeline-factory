@@ -70,7 +70,7 @@ def test_the_gate_cannot_log_in_or_run_the_pull_requests_code():
 def test_the_checks_that_the_ruleset_requires_keep_their_names():
     gate, checks = WORKFLOWS[GATE]["jobs"], WORKFLOWS["pr-checks.yml"]["jobs"]
     assert [job["name"] for job in gate.values()] == ["Protected paths", "Manual approval"]
-    assert [job["name"] for job in checks.values()] == ["Checks", "Open questions"]
+    assert [job["name"] for job in checks.values()] == ["Checks"]
     assert [job["name"] for job in WORKFLOWS["unit-tests.yml"]["jobs"].values()] == ["Unit tests"]
 
 

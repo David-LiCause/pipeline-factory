@@ -36,8 +36,6 @@ A temporary last section in the README. Each question has an ID, what was found 
 ```
 
 - **Only ask what would change the output.** Make smaller choices yourself, and list them in the PR.
-- **The `Open questions` check fails until they're all answered.** That's on purpose, and not something for an agent to
-  fix. It keeps questions off `main`, so building never starts from an unfinished README.
 - **The pull request has the `waiting-for-owner` label** until the interview is done.
 
 ## Build PRs

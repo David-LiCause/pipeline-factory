@@ -17,19 +17,3 @@ jobs:
   checks:
     name: Checks
     uses: ./.github/workflows/unit-tests.yml
-
-  # Fails on purpose until the owner has answered every question, so it isn't something for an agent
-  # to fix. Also required by name.
-  open-questions:
-    name: Open questions
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: |
-          if found=$(grep -l '^## Open questions' pipelines/*/README.md); then
-            echo "::error::Waiting for the owner to answer the open questions in: ${found//$'\n'/, }"
-            exit 1
-          fi

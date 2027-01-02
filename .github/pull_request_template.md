@@ -4,8 +4,8 @@
 ## Status: <!-- 🔴 Not ready, 🟡 Needs your decision or 🟢 Ready to merge -->
 <!-- Don't judge this yourself. Use the first that matches, and update it whenever something changes:
      🔴 Not ready: a check fails, a rule is Blocked, an acceptance criterion isn't met, a dev run that testing.md asks
-        for failed or wasn't run, or something only the owner can give is missing. These don't count: "Manual
-        approval" waiting, and "Open questions" failing before the interview.
+        for failed or wasn't run, or something only the owner can give is missing. "Manual approval" waiting
+        doesn't count.
      🟡 Needs your decision: a rule is Needs decision, protected files changed, a metric got worse, missed its
         target or should have been run and wasn't, the work differs from the ticket, or there's something to do before
         or after merging.
