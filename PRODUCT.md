@@ -8,14 +8,14 @@ web
 
 ## Users
 
-- **Primary: a hiring manager who is skimming.** They open the app to judge the quality of the work, often with little time and no knowledge of the repo. They need to see quickly what Pipeline Factory is, what makes it different, and that it works.
-- **Secondary: the maintainer.** They check each pipeline's status, README and data flow from a local copy of the app.
+- **Primary: the maintainer.** They check each pipeline's status, README and data flow from a local copy of the app.
+- **Secondary: open source developers on GitHub.** They find the repo interesting and want to look around, use it, or start their own factory from it. They need to see quickly what Pipeline Factory is, what makes it different, and that it works, often from the app and with no knowledge of the repo.
 
 ## Product Purpose
 
 Pipeline Factory is a personal software factory for building data pipelines with dlt, dbt and BigQuery. The app shows how the factory works and what it has built.
 
-It succeeds when a hiring manager leaves understanding how human review is kept narrow, and convinced that this is a real, working software factory.
+It succeeds when the maintainer can quickly check what the factory has built, and when another developer leaves understanding how human review is kept narrow and how to start from the repo.
 
 ## Positioning
 
