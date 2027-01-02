@@ -2,6 +2,7 @@
 
 Turns `src__` tables into `mrt__` tables with dbt. Start with `--add transform`.
 [`cms_medicare_ncd`](../../pipelines/cms_medicare_ncd/transform) is the example to copy from.
+Write models in SQL, the default. Python models aren't set up yet: see [the plan](../../docs/python-models.md).
 
 ## One project per pipeline
 
@@ -10,6 +11,8 @@ Each pipeline has its own dbt project, so a broken one can't block the others. T
 
 - **Use shared code** with its package name, such as `{{ shared.partial_date('start_date') }}`. `dbt_utils` comes with it.
 - **Move code to `shared/transform/`** once a second pipeline needs it.
+- **Put data tests any pipeline can use in `shared/transform/tests/generic/`,** and name the package to use one:
+  `shared.not_blank`.
 - **Every project needs its own `generate_schema_name`,** because dbt ignores the one in a package. It names the dataset
   and blocks writing to prd from a laptop.
 - **One project can't `ref()` another's models.** To combine pipelines, a new one reads their `mrt__` tables as sources.
