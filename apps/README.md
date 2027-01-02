@@ -74,5 +74,3 @@ Only the owner does this, once `vercel.json` is on `main`.
 
 - **Cost metrics and Test coverage tabs:** some of their code is in `web/src/components/`, copied from the Workflow Factory
   repo. No page uses it yet.
-- **Animated factory:** `FactoryGraphic.tsx` and `factoryScene.ts` still draw Workflow Factory's process, so they aren't on
-  the main page.

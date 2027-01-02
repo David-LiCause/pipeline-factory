@@ -209,13 +209,12 @@ The review scope graphic on the main page colors by who does the work, not by ty
 
 **Main page.** The app's landing page, top to bottom:
 1. Overview: the name as the headline, with a description of one or two short sentences. The tone is plain and matter-of-fact, not a sales pitch.
-2. Human review scope, then How it works, both from the root README. Each has a section title and a short intro.
+2. The overview graphic: an animated factory (see Overview graphic). It is 70% of the content column's width and never under 576px, and full width below 1024px.
+3. Human review scope, then How it works, both from the root README. Each has a section title and a short intro.
    - **Human review scope** is the review scope graphic: one Pipeline frame, holding a green Human scope box and a blue AI scope box, always labelled. Human scope has solid dots, with hollow dots for the parts of the README, and AI scope has hollow dots. It says the same as `docs/images/human-vs-ai-scope.svg`: change both together. It is 80% of the content column's width, and full width on phones. The two scopes sit side by side, and stack where the frame is under 384px.
    - **How it works** is plain text in a 560px column, never in the first person: four numbered steps down a thin vertical line, each a title that says whether a human or AI does it, one sentence, then three short bullets underneath. No cards or columns.
-   - **Indent:** headings and intros start at the column's left edge. The graphic and steps share one left edge, 40px in from it. They are 32px in on tablets and not indented on phones.
-3. Pipelines, a grid of record cards.
-
-The overview graphic isn't on the page yet (see Overview graphic).
+   - **Indent:** headings and intros start at the column's left edge. The two graphics and the steps share one left edge, 40px in from it. For the factory that is the island's left edge, not the canvas's. On tablets the review scope graphic and steps are 32px in, and on phones nothing is indented.
+4. Pipelines, a grid of record cards.
 
 ## Elevation & Depth
 
@@ -223,10 +222,10 @@ Flat. Borders and small changes in background separate things. Cards have no sha
 
 **Motion:** on the main page, the review scope graphic and the How it works steps arrive one by one as the reader scrolls. Each part moves 20px or less and fades in, tied to scroll position.
 
-- **Review scope graphic:** the frame, the human scope box, its items one by one, then the AI scope. It sits near the top of the page, so it builds early, while it enters from the bottom of the window. Where the page opens with the graphic in view, it is already complete.
+- **Review scope graphic:** the frame, the human scope box, its items one by one, then the AI scope. It sits below the factory, so on most windows it builds as the reader scrolls to it, and is complete soon after it enters.
 - **Steps:** a thin line beside them fills with ink, and its tip stays near the bottom of the window. As it reaches a step, the step's dot fills, its title and sentence settle, then its bullets arrive one by one.
 
-Nothing else on the main page moves. The steps use only ink and neutrals, and the graphic adds only its green and blue. Animate only opacity and transform: no pinned scenes, scroll-jacking or bounce, and never a layout shift. Working pages stay still apart from hover and loading states. Hover changes a border or background color; nothing lifts or grows. Everything shows in its finished state with reduced motion, in print and in browsers without scroll-driven CSS.
+The overview graphic is the only thing that plays by itself (see Overview graphic). Nothing else on the main page moves. The steps use only ink and neutrals, and the review scope graphic adds only its green and blue. Outside the overview graphic, animate only opacity and transform: no pinned scenes, scroll-jacking or bounce, and never a layout shift. Working pages stay still apart from hover and loading states. Hover changes a border or background color; nothing lifts or grows. Everything shows in its finished state with reduced motion, in print and in browsers without scroll-driven CSS.
 
 ## Shapes
 
@@ -248,23 +247,24 @@ Nothing else on the main page moves. The steps use only ink and neutrals, and th
 
 ## Overview graphic
 
-**Not on the page yet.** The drawing below still shows how Workflow Factory builds a workflow. It will be redrawn for pipelines before it goes on the main page.
+An isometric, cutaway factory on an island, with thin dark outlines, flat fills and a hard shadow. It shows how a pipeline gets built, from left to right: a person defines the intent, a robot adds ingest, a person adds the business rules, robots add transform and export, a person approves, and a truck takes it to `main`. It loops, has a pause button, and starts still with reduced motion. The first frame tells the whole story in one picture.
 
-An isometric, cutaway factory on an island, with thin dark outlines, flat fills and a hard shadow. It shows how a workflow gets built: a person adds a ticket, robots add components and clients, tests and evals run, a person approves, and a truck takes it to `main`. It loops, has a pause button, and starts still with reduced motion.
+Its four labels match the steps in How it works. When the drawing is under 660px wide, they are shorter and the signs on the wall are left out.
 
-**Color scheme: Greenhouse.** Deep green and cream, with tomato and plum for the parts being built. It is for this graphic only: the rest of the app keeps the colors above, so a type's color here differs from its tint elsewhere, and the shelves are labelled.
+**Color scheme: Greenhouse.** Deep green and cream, for this graphic only. The three steps keep the colors they have in the rest of the app: the border color on top, the mark color on the dark side, and a mix of the two between them.
 
 | Role | Color |
 | --- | --- |
 | Outlines and lettering | `#16302B` |
-| Workflows (trays) | `#4FB898` |
-| Components | `#F5825F` |
-| Clients | `#A985DC` |
+| Trays and shirts | `#4FB898` |
+| Ingest | `#CFDFF7`, `#7FA6D6`, `#2F6DB5` |
+| Transform | `#F2D2BF`, `#D9997A`, `#B5603C` |
+| Export | `#DAD1F3`, `#AA98DC`, `#7A5FC4` |
 | Island side and grass | `#2B6E59`, `#CFE3B4` |
 | Floor and walls | `#F3E3C3`, `#FFFDF6`, `#F3EEDD` |
 | Road | `#47655F` |
 | Robots | `#B5DBC6` |
-| Scanner, truck bed and hard hats | `#F7CD62` |
+| Truck bed and hard hats | `#F7CD62` |
 | Approved | `#2FAE63` |
 
 Solid shapes also have a lighter top and a darker right side. The full palette is at the top of `apps/web/src/pages/home/factoryScene.ts`: change both together.

@@ -1,5 +1,5 @@
-// An animated graphic for the overview, as a small factory. factoryScene.ts draws it. Not on the page
-// yet: it still shows Workflow Factory's process, and has to be redrawn for pipelines first.
+// The overview graphic: how a pipeline gets built, as a small factory. factoryScene.ts draws it. It
+// loops, with a button to pause it.
 
 import { RiPauseLine, RiPlayLine } from "@remixicon/react"
 import { useEffect, useRef, useState } from "react"
@@ -36,8 +36,8 @@ export function FactoryGraphic() {
       <canvas
         ref={canvas}
         role="img"
-        aria-label="A small factory. A person puts a ticket on a tray. Robots add components and clients from the shelves to build a workflow graph. It passes through tests and evals, a person approves it, and a truck takes it to main."
-        className="block aspect-[1200/850] w-full"
+        aria-label="A small factory that builds a data pipeline, from left to right. A person defines the intent and puts the README on a tray. A robot adds data ingest. A person adds the business rules to the README. Robots add the transform and the export. A person approves the pipeline, and a truck takes it to main."
+        className="block aspect-[1200/845] w-full"
       />
       <Button
         variant="secondary"

@@ -7,6 +7,7 @@ import { usePipelines } from "@/api/pipelines"
 import { inlineMarkdown } from "@/components/Markdown"
 import { PipelineIndex } from "@/pages/pipelines/PipelinesPage"
 
+import { FactoryGraphic } from "./FactoryGraphic"
 import { anchor } from "./IndexSection"
 import { ReviewScope } from "./ReviewScope"
 import { useAnchorScroll } from "./useAnchorScroll"
@@ -68,6 +69,12 @@ function Overview() {
         A personal software factory for building data pipelines with dlt, dbt and BigQuery. Every
         pipeline has the same steps: ingest, transform and, if needed, export.
       </p>
+
+      {/* The graphics and steps share one left edge, indented from the headings. The drawing has a little
+          blank space at its left, 1% of its width, so its box starts that much further out. */}
+      <div className="lg:ml-[calc(2.5rem-0.7%)] lg:w-[70%] lg:min-w-[36rem]">
+        <FactoryGraphic />
+      </div>
 
       <h2 className="mt-16 text-section font-medium">Human review scope</h2>
       <p className="mt-1 max-w-[65ch] text-detail text-quiet">
