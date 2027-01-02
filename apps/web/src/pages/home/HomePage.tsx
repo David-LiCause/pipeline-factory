@@ -87,9 +87,9 @@ function Overview() {
         BigQuery.
       </p>
 
-      {/* The graphics and steps share one left edge, indented from the headings. The drawing has a little
-          blank space at its left, 1% of its width, so its box starts that much further out. */}
-      <div className="lg:ml-[calc(2.5rem-0.7%)] lg:w-[70%] lg:min-w-[36rem]">
+      {/* The graphics and steps share one left edge, indented from the headings. The island starts
+          4.4% of the way into the drawing, so its box starts that much further out. */}
+      <div className="lg:ml-[calc(2.5rem-3.1%)] lg:w-[70%] lg:min-w-[36rem]">
         <FactoryGraphic />
       </div>
 

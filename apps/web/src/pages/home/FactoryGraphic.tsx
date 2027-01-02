@@ -36,8 +36,8 @@ export function FactoryGraphic() {
       <canvas
         ref={canvas}
         role="img"
-        aria-label="A small factory that builds a data pipeline, from left to right. A person defines the intent and puts the README on a tray. A robot adds data ingest. A person adds the business rules to the README. Robots add the transform and the export. A person approves the pipeline, and a truck takes it to main."
-        className="block aspect-[1200/845] w-full"
+        aria-label="A small square factory that builds a data pipeline. People work along one side and AI robots along the other, and a belt snakes between them. A person defines the intent and puts the README on a tray. On the other side, one robot adds data ingest and another profiles the data, which adds open questions to the README. Back on the first side, a person turns the questions into business rules. Across again, robots add the transform and the export. Back with the people, a person approves the pipeline, and a truck takes it to main."
+        className="block aspect-[1200/850] w-full"
       />
       <Button
         variant="secondary"

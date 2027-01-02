@@ -250,9 +250,9 @@ The overview graphic is the only thing that plays by itself (see Overview graphi
 
 ## Overview graphic
 
-An isometric, cutaway factory on an island, with thin dark outlines, flat fills and a hard shadow. It shows how a pipeline gets built, from left to right: a person defines the intent, a robot adds ingest, a person adds the business rules, robots add transform and export, a person approves, and a truck takes it to `main`. It loops, has a pause button, and starts still with reduced motion. The first frame tells the whole story in one picture.
+An isometric, cutaway factory on an island, with thin dark outlines, flat fills and a hard shadow. It is one square building, like Workflow Factory's. People work along the left wall, robots along the right side, and the belt snakes between them, so the work visibly goes from human to AI and back: a person defines the intent, robots add ingest and profile the data, a person adds the business rules, robots add transform and export, a person approves, and a truck takes it to `main`. Each side has its own floor color, with "HUMANS" or "AI" lettered on it. The profile is a yellow bar chart that sinks into the README and leaves yellow dots for the open questions, which the person then turns into ticks. It loops, has a pause button, and starts still with reduced motion. The first frame tells the whole story in one picture.
 
-Its five labels match the steps in How it works. When the drawing is under 660px wide, they are shorter and the signs on the wall are left out.
+Its five labels match the steps in How it works. When the drawing is under 660px wide, they are shorter, the signs on the back wall show only icons, and the benches have no names.
 
 **Color scheme: Greenhouse.** Deep green and cream, for this graphic only. The three steps keep the colors they have in the rest of the app: the border color on top, the mark color on the dark side, and a mix of the two between them.
 
@@ -265,9 +265,11 @@ Its five labels match the steps in How it works. When the drawing is under 660px
 | Export | `#DAD1F3`, `#AA98DC`, `#7A5FC4` |
 | Island side and grass | `#2B6E59`, `#CFE3B4` |
 | Floor and walls | `#F3E3C3`, `#FFFDF6`, `#F3EEDD` |
+| Human side: floor, lettering | `#D5E8C4`, `#3F7F5F` |
+| AI side: floor, lettering | `#D3E2EE`, `#4A7396` |
 | Road | `#47655F` |
 | Robots | `#B5DBC6` |
-| Truck bed and hard hats | `#F7CD62` |
+| Truck bed and hard hats, and profiling | `#F7CD62` |
 | Approved | `#2FAE63` |
 
 Solid shapes also have a lighter top and a darker right side. The full palette is at the top of `apps/web/src/pages/home/factoryScene.ts`: change both together.
