@@ -22,6 +22,27 @@ infrastructure/         Terraform. Only the owner changes it
 
 `cms_medicare_ncd` is the example to follow, and for exports `clinicaltrials_gov` (Supabase).
 
+## Pipelines
+
+| Pipeline | What it has | Status |
+| --- | --- | --- |
+| [`cms_medicare_ncd`](pipelines/cms_medicare_ncd/README.md) | What Medicare covers nationally | README waiting for the owner's answers. Not in prd yet |
+| [`clinicaltrials_gov`](pipelines/clinicaltrials_gov/README.md) | Sepsis trials | README waiting for the owner's answers. Not in prd yet |
+
+## Setup
+
+1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync`.
+2. Copy `.env.example` to `.env` and fill it in.
+3. Run `gcloud auth application-default login`. Your Google account needs permission to act as the agent service account.
+4. Try it: `make run-pipeline name=cms_medicare_ncd` runs a whole pipeline in dev.
+
+**In a Claude Code cloud session,** skip steps 2 and 3. Set `GCP_PROJECT_ID` and `GCP_BUCKET` as environment variables, and
+add the service account key as a **network secret** for `bigquery.googleapis.com` and `storage.googleapis.com`. A proxy
+adds the login to each request, so the code only holds a placeholder. Supabase exports can't run there, so
+[GitHub runs them](standards/docs/export.md#supabase-from-a-cloud-session).
+
+**Supabase** is only needed for exports to it. [`export.md`](standards/docs/export.md#setting-up-supabase) has the setup.
+
 ## Commands
 
 ```sh
@@ -37,9 +58,12 @@ uv run python standards/templates/new_pipeline.py <name> --add <readme|ingest|tr
 
 Use `uv` for everything Python: `uv run` to run it, and `uv add` or `uv remove` for packages.
 
+[`testing.md`](standards/docs/testing.md) has the rest. To explore data, run `/bigquery-notebook` in Claude Code.
+
 ## Before you start
 
-Use the skill for the step you're on. [`process.md`](standards/docs/process.md) lists them in order. To build whatever is ready,
+Use the skill for the step you're on. [`process.md`](standards/docs/process.md) lists them in order. The rest of the rules are in
+[`standards/`](standards/AGENTS.md). To build whatever is ready,
 use `build-next-issue` for one ticket, or `build-next-project` for one pipeline. Otherwise, read the pipeline's README, then
 the standard for what you're changing:
 
