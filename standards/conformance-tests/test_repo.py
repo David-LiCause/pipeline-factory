@@ -22,11 +22,15 @@ CHECKS = {  # each job in unit-tests.yml, and the part of `make unit-tests` that
     "Unit tests": "pytest",
     "Conformance tests": "conformance-tests",
     "dbt checks": "dbt-checks",
+    "Security": "security",
     "Web app": "web-checks",
 }
-PARTS_OF_CHECKS = {"ruff-check", "ruff-format", "dbt-parse", "sql-style"}
+PARTS_OF_CHECKS = {
+    *("ruff-check", "ruff-format", "dbt-parse", "sql-style"),
+    *("python-security", "workflow-security", "package-audit", "secret-scan"),
+}
 # standards/docs/testing.md says why these have no partner.
-ONLY_COMMANDS = {*CHECKS.values(), *PARTS_OF_CHECKS, "metrics", "compare", "app"}
+ONLY_COMMANDS = {*CHECKS.values(), *PARTS_OF_CHECKS, "install-hooks", "metrics", "compare", "app"}
 ONLY_WORKFLOWS = {"pr-checks", "pr-manual-approval-gate"}
 # How a login that only one pipeline uses is passed on. An export's can also go to a tested branch.
 ONE_PIPELINE = ("${{ inputs.name == '", "${{ (inputs.name == '")
@@ -204,11 +208,17 @@ def test_the_checks_that_the_ruleset_requires_keep_their_names():
     gate, checks = WORKFLOWS[GATE]["jobs"], WORKFLOWS["pr-checks.yml"]["jobs"]
     assert [job["name"] for job in gate.values()] == [
         "Human approval to merge to main",
+        "Collaborators only",
         "Detect protected files",
         "Human review of protected files",
     ]
     assert [job["name"] for job in checks.values()] == ["Checks"]
     assert [job["name"] for job in WORKFLOWS["unit-tests.yml"]["jobs"].values()] == list(CHECKS)
+
+
+def test_security_runs_every_scanner():
+    parts = re.search(r"^security: ([a-z -]+?) *(?:##|$)", (ROOT / "Makefile").read_text(), re.M)[1]
+    assert parts.split() == ["python-security", "workflow-security", "package-audit", "secret-scan"]
 
 
 def test_pull_requests_run_every_part_of_unit_tests():
@@ -218,6 +228,8 @@ def test_pull_requests_run_every_part_of_unit_tests():
     for job in WORKFLOWS["unit-tests.yml"]["jobs"].values():
         commands = [step["run"] for step in job["steps"] if "run" in step]
         part = CHECKS[job["name"]]
+        if part == "security":  # the one scanner that uv doesn't install
+            assert commands.pop(0) == ".github/hooks/install-gitleaks.sh"
         assert commands in ([f"make {part}"], [f"make -k {part}"])
         # A skipped job counts as passed, and so does one that may fail.
         assert not {"if", "continue-on-error"} & {*job, *(key for s in job["steps"] for key in s)}
@@ -269,7 +281,11 @@ def refused(command: str) -> bool:
 
 def test_the_agent_settings_only_allow_dev_runs():
     settings = json.loads((ROOT / ".claude/settings.json").read_text())
-    assert set(settings) == {"$schema", "permissions"}
+    assert set(settings) == {"$schema", "permissions", "hooks"}
+    # A hook runs without asking, so this is the only one: it sets up the secret scan in the cloud.
+    command = '"$CLAUDE_PROJECT_DIR"/.github/hooks/start-cloud-session.sh'
+    hook = {"type": "command", "command": command, "timeout": 120}
+    assert settings["hooks"] == {"SessionStart": [{"matcher": "startup|resume", "hooks": [hook]}]}
     assert set(settings["permissions"]) == {"allow", "deny"}
     # It always uses dev. Anything else added here would run without asking the owner.
     assert settings["permissions"]["allow"] == ["Bash(gh workflow run integration-tests.yml *)"]

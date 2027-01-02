@@ -2,7 +2,7 @@
 
 | | What it runs | When |
 | --- | --- | --- |
-| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request, as five checks |
+| **Code checks** | `make unit-tests`: everything that needs no Google Cloud access | Before every push. Also on every pull request, as six checks |
 | **Dev runs** | `make integration-tests name=<pipeline>`: the real pipeline, in dev | Before merging a change to a pipeline's ingest, transform or export, or to `shared/` |
 | **Data checks** | Row counts, type changes, dbt's tests, source freshness | Part of each step, so every run, in dev and prd |
 
@@ -23,7 +23,9 @@ dev unless told otherwise, and only GitHub Actions on `main` can use prd.
 
 | Command | What it does |
 | --- | --- |
-| `make unit-tests` | `lint`, `pytest`, `dbt-checks`, `conformance-tests` and `web-checks`, which needs Node.js. Each also works alone, and is its own check on a pull request. `-k` shows every failure, not only the first |
+| `make unit-tests` | `lint`, `pytest`, `dbt-checks`, `conformance-tests`, `web-checks`, which needs Node.js, and `security`, which also needs gitleaks. Each also works alone, and is its own check on a pull request. `-k` shows every failure, not only the first |
+| `make security` | Scans for [security problems](../../AGENTS.md#security) |
+| `make install-hooks` | Once per clone: scans each commit for secrets before it's made |
 | `make run-ingest name=<pipeline>` | Loads the source tables. `limit=3` loads 3 pages into a local file instead |
 | `make run-transform name=<pipeline>` | Builds and tests the dbt models |
 | `make run-export name=<pipeline>` | Sends the marts somewhere else |
@@ -36,8 +38,8 @@ dev unless told otherwise, and only GitHub Actions on `main` can use prd.
 
 `full=1` drops saved state and redoes everything.
 
-**Without a partner:** the parts of `unit-tests`, `metrics`, `compare` and `app` have no workflow. `pr-checks.yml`, the
-approval gate and the schedules have no command, because they only make sense in GitHub.
+**Without a partner:** the parts of `unit-tests`, `install-hooks`, `metrics`, `compare` and `app` have no workflow.
+`pr-checks.yml`, the approval gate and the schedules have no command, because they only make sense in GitHub.
 
 ## Dev runs
 
