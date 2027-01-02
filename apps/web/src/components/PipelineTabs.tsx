@@ -1,9 +1,12 @@
-// The tabs of a pipeline's page: README (the default) and Data flow. The tab is in the URL
-// (?tab=data-flow), so links to it can be shared. A link to a tab that isn't shown opens the README.
+// The tabs of a pipeline's page: README (the default), Data flow, Cost metrics and Test coverage. The tab
+// is in the URL (?tab=data-flow), so links to it can be shared. A link to a tab that isn't shown opens
+// the README.
 
 import { useSearchParams } from "react-router"
 
 import type { PipelineDetail } from "@/api/pipelines"
+import { CostView } from "@/components/CostView"
+import { CoverageView } from "@/components/CoverageView"
 import { DataFlowView } from "@/components/DataFlowView"
 import { Markdown } from "@/components/Markdown"
 import { Callout, Quiet, Tabs } from "@/components/ui"
@@ -14,6 +17,8 @@ export function PipelineTabs({ pipeline, path }: { pipeline: PipelineDetail; pat
   const tabs = [
     { key: "readme", label: "README", shown: true },
     { key: "data-flow", label: "Data flow", shown: pipeline.graph.nodes.length > 0 },
+    { key: "cost", label: "Cost metrics", shown: true },
+    { key: "coverage", label: "Test coverage", shown: true },
   ] as const
   const shown = tabs.filter((t) => t.shown)
   const tab = shown.find((t) => t.key === searchParams.get("tab"))?.key ?? "readme"
@@ -30,7 +35,11 @@ export function PipelineTabs({ pipeline, path }: { pipeline: PipelineDetail; pat
           current: tab === key,
         }))}
       />
-      {tab === "readme" ? <ReadmeView pipeline={pipeline} /> : <DataFlowView graph={pipeline.graph} />}
+      {tab === "readme" && <ReadmeView pipeline={pipeline} />}
+      {tab === "data-flow" && <DataFlowView graph={pipeline.graph} />}
+      {/* The keys give each pipeline its own run button. */}
+      {tab === "cost" && <CostView key={pipeline.name} name={pipeline.name} />}
+      {tab === "coverage" && <CoverageView key={pipeline.name} name={pipeline.name} />}
     </>
   )
 }

@@ -20,23 +20,21 @@ It succeeds when the maintainer can quickly check what the factory has built, an
 ## Positioning
 
 1. **Narrow human review (first priority).** People review each pipeline's README, which holds its intent, data flow and business rules, and its cost and test coverage metrics. AI builds and maintains the code and tests.
-2. **Proven by real pipelines (second priority).** The app shows each pipeline as it is, including what isn't built or approved yet. Cost and test coverage results will be added.
+2. **Proven by real pipelines (second priority).** The app shows each pipeline as it is, including what isn't built or approved yet.
 
 ## Operating Context
 
-- The app runs locally with `make app`. It isn't hosted yet.
-- It reads the pipelines' READMEs from the repo, and needs no login.
+- The app is hosted on Vercel for anyone to read, and runs locally with `make app`.
+- It reads the pipelines' READMEs from the repo, and the saved cost and test coverage results from Supabase. Visitors need no login.
 - The development process has four steps: a person defines the intent, AI builds the ingest step and explores the data, a person defines the business rules, and AI builds the transform and export steps. Each step ends in a pull request, which a person reviews and merges.
 
 ## Capabilities and Constraints
 
 **Built**
 - **Main page:** one scrolling page with an overview (description, human review scope and how it works), then a card for each pipeline. It is the landing page.
-- **Pipeline pages:** purpose, status, schedule and a link to GitHub, then two tabs: README and Data flow.
+- **Pipeline pages:** purpose, status, schedule and a link to GitHub, then four tabs: README, Data flow, Cost metrics and Test coverage. The run buttons on the last two only work locally.
 
 **Planned, not built**
-- Hosting, for anyone to read.
-- Saving the cost and test coverage of each pipeline, and a tab for each: Cost metrics and Test coverage. Their run buttons will only work locally.
 - An animated graphic of the factory on the main page.
 
 **Constraints**
@@ -59,8 +57,9 @@ It succeeds when the maintainer can quickly check what the factory has built, an
 - Pipeline READMEs, including their status, open questions and data flow.
 - The human and AI scope diagram: `docs/images/human-vs-ai-scope.svg`.
 - The factory's process, described in the root `README.md`, and its public record of issues and pull requests on GitHub.
+- Saved cost and test coverage results, from GitHub Actions.
 
-There are no saved cost or test coverage results yet. No testimonials, customers, adoption figures or time-saved figures have been supplied. Do not invent them.
+No testimonials, customers, adoption figures or time-saved figures have been supplied. Do not invent them.
 
 ## Product Principles
 

@@ -331,3 +331,30 @@ export function ErrorText({ children }: { children: ReactNode }) {
 export function WarnText({ children }: { children: ReactNode }) {
   return <p className="py-3 text-detail text-attention">{children}</p>
 }
+
+/** The title and explanation of a results tab, with its run button at the right, if it has one. */
+export function ResultsHead({ title, intro, button, note }: { title: string; intro: string; button: ReactNode; note: string }) {
+  return (
+    <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4 pt-6 pb-4">
+      <div className="max-w-[60ch] flex-[1_1_20rem]">
+        <h2 id="results-title" className="text-section font-medium">{title}</h2>
+        <p className="mt-1 text-detail text-quiet">{intro}</p>
+      </div>
+      {button && (
+        <div className="max-w-65">
+          {button}
+          <p className="mt-1.5 text-detail text-quiet">{note}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A link to a run on GitHub Actions, inside a sentence. */
+export function GitHubRunLink({ url }: { url: string }) {
+  return (
+    <a href={url} target="_blank" rel="noreferrer" className="text-ink underline decoration-rule-strong hover:decoration-ink">
+      View on GitHub
+    </a>
+  )
+}
