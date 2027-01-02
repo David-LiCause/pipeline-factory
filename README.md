@@ -1,62 +1,59 @@
-# pipeline-factory
+# Pipeline Factory
 
-A personal software factory for data pipelines. Each one loads a source with dlt, cleans it with dbt in BigQuery, and can
-send the result somewhere else. I decide what a pipeline is for and how it should behave. AI writes the code.
+A personal software factory for building scalable data pipelines with [dlt](https://dlthub.com/docs/intro), [dbt](https://docs.getdbt.com/docs/introduction) and [BigQuery](https://cloud.google.com/bigquery/docs/introduction).
 
-## What I review
+A core challenge in moving to a software factory is deciding where human review is needed. This repo takes an opinionated approach, based on these principles:
 
-| | Where |
-| --- | --- |
-| **Intent and business rules** | Each pipeline's README |
-| **Cost per run** | Each pull request |
-| **Test coverage** | Each pull request |
+- **Consistent architecture:** Every pipeline has the same shape: ingest, transform and, if needed, export.
+- **The README is the spec:** Each pipeline's README defines its intent and business rules in plain language. AI makes the code match it.
+- **Narrow scope for human review:** Humans review intent, business rules, cost per run and test coverage. AI builds and maintains the code and tests.
+- **Strict conformance tests:** CI/CD checks keep every pipeline in the same structure and prevent drift.
 
-I don't read the code. Checks make sure that every pipeline has the same shape and matches its README, and changes to
-shared code, standards and READMEs wait for my approval.
+## Pipeline Architecture: Overview
 
-## Pipelines
+Every pipeline follows the same three steps, with BigQuery at the center:
 
-| Pipeline | What it has | Status |
-| --- | --- | --- |
-| [`cms_medicare_ncd`](pipelines/cms_medicare_ncd/README.md) | What Medicare covers nationally | README waiting for my answers. Not in prd yet |
-| [`clinicaltrials_gov`](pipelines/clinicaltrials_gov/README.md) | Sepsis trials | README waiting for my answers. Not in prd yet |
+- **Data ingest:** [dlt](https://dlthub.com/docs/intro) loads raw data into BigQuery from one or more sources, such as public APIs, file downloads and open datasets.
+- **Data transform:** [dbt](https://docs.getdbt.com/docs/introduction) cleans, tests and models that data inside BigQuery, moving it through staging, intermediate and mart layers.
+- **Data export (optional):** [dlt](https://dlthub.com/docs/intro) delivers the finished marts to wherever they're needed, such as Cloud Storage or Supabase.
 
-## How a pipeline gets built
+## Pipeline Architecture: Boundary for Human Review
 
-1. **Define intent:** AI interviews me, and writes the first half of the README.
-2. **Build ingest:** AI loads the source in dev.
-3. **Profile:** AI explores the data, and turns anything unclear into questions.
-4. **Define business rules:** I answer the questions, which finishes the README.
-5. **Build transform, then export:** AI makes the code match the README, and reports on each rule.
-6. **Launch:** I start the first prd run, then turn on the schedule.
+Every pipeline has a clear boundary for human review. The scope is kept intentionally narrow: the README, which defines the pipeline's intent and business rules, plus its cost and test coverage metrics. AI builds and maintains the code and tests to match the README.
 
-Two skills do the building in steps 2, 3 and 5. `/build-next-project` takes one pipeline as far as it can go without me, and
-`/build-next-issue` builds the next ready ticket. I ask for changes by leaving a comment on the pull request.
+![Human vs AI scope](docs/images/human-vs-ai-scope.svg)
 
-The full process is in [`standards/docs/process.md`](standards/docs/process.md), and the rest of the rules are in
-[`standards/`](standards/AGENTS.md). [`AGENTS.md`](AGENTS.md#layout) shows what each folder is for. A web app will go in
-[`apps/`](apps/README.md), which is only a placeholder for now.
+## Software Factory Development Process
 
-## Setup
+Two challenges make it harder to translate intent into working code for data pipelines than for most software:
 
-1. Install [uv](https://docs.astral.sh/uv/), then run `uv sync`.
-2. Copy `.env.example` to `.env` and fill it in.
-3. Run `gcloud auth application-default login`. Your Google account needs permission to act as the agent service account.
-4. Try it: `make run-pipeline name=cms_medicare_ncd` runs a whole pipeline in dev.
+- **Failures are often silent:** A pipeline can run without errors, pass its tests and still be wrong. The SQL is valid, but it rests on an assumption nobody agreed to, such as which records count as active or how duplicates are handled.
+- **Requirements depend on the data:** Many of those decisions can't be specified up front, because the questions only surface once the data has been loaded and explored.
 
-**In a Claude Code cloud session,** skip steps 2 and 3. Set `GCP_PROJECT_ID` and `GCP_BUCKET` as environment variables, and
-add the service account key as a **network secret** for `bigquery.googleapis.com` and `storage.googleapis.com`. A proxy
-adds the login to each request, so the code only holds a placeholder. Supabase exports can't run there, so
-[GitHub runs them](standards/docs/export.md#supabase-from-a-cloud-session).
+This process is designed around both. Requirements are defined in two rounds, before and after exploring the data. AI raises judgment calls as questions instead of making them silently, and each answer becomes a written business rule that the code is tested against.
 
-**Supabase** is only needed for exports to it. [`export.md`](standards/docs/export.md#setting-up-supabase) has the setup.
+It runs on Claude Skills, GitHub Issue templates and GitHub Actions. Each step ends in a pull request, which the human reviews and merges.
 
-## Everyday commands
+### 1. Human: Define intent
 
-```sh
-make run-pipeline name=cms_medicare_ncd     # run a pipeline in dev
-make unit-tests                             # every check a pull request must pass
-make metrics name=cms_medicare_ncd          # what the last dev run cost, and test coverage
-```
+Run the `define-intent` skill, which interviews the human to define what can be known up front:
 
-[`testing.md`](standards/docs/testing.md) has the rest. To explore data, run `/bigquery-notebook` in Claude Code.
+1. **Product intent:** Align on what the pipeline is for, including its purpose, the business questions it should answer, the data sources it uses and which data to load from them.
+
+### 2. AI: Build data ingestion and explore the data
+
+1. **Build data ingestion:** Load the source data into a dev environment and open a PR.
+2. **Profile the data:** Explore the data for gaps, duplicates, odd values and conflicts. Draft the rest of the README, and list each judgment call as an open question, with the evidence found and a suggested answer.
+
+### 3. Human: Define business rules
+
+Run the `define-business-rules` skill, which interviews the human on each open question outlined in the README:
+
+1. **Make the judgment calls:** Decide how each open question should be handled, and record the decision as a business rule in the README.
+2. **Create tickets:** Use templatized GitHub issues to scope the work for building the transform and export steps.
+
+### 4. AI: Build the transform and export steps
+
+1. **Build to match the README:** Write the dbt models, and the export if there is one, to match the README.
+2. **Account for every business rule:** Each PR lists its rules as Met, Needs decision or Blocked. A rule only counts as Met if a test would fail when it's broken.
+3. **Flag new questions:** If the data raises something the README doesn't cover, ask the human instead of guessing.
