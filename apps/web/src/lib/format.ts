@@ -1,12 +1,14 @@
-// How the pages write costs, times and sentences.
+// How the pages write costs, dates and sentences.
 
-/** Small costs need more than cents: $0.0042. */
+/** Small costs need more than cents: $0.0042. One that's too small to show isn't $0. */
 export function dollars(value: number): string {
+  if (value > 0 && value < 0.0001) return "under $0.0001"
   return `$${value.toFixed(value !== 0 && value < 1 ? 4 : 2)}`
 }
 
-export function seconds(value: number): string {
-  return value < 60 ? `${value.toFixed(1)}\u00a0s` : `${Math.floor(value / 60)}\u00a0min ${Math.round(value % 60)}\u00a0s`
+/** In the reader's own time zone: "Jan 2, 2027, 4:19 AM". */
+export function dateTime(value: string): string {
+  return new Date(value).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })
 }
 
 export function capitalized(text: string): string {

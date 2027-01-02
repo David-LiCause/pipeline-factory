@@ -1,8 +1,8 @@
-"""The FastAPI app. `make app` runs it."""
+"""The FastAPI app. `make app` runs it through local.py, and Vercel through vercel_app.py."""
 
 from fastapi import APIRouter, FastAPI
 
-from pipeline_factory_api.routes import pipelines
+from pipeline_factory_api.routes import metrics, pipelines
 
 app = FastAPI(title="Pipeline Factory API")
 
@@ -15,4 +15,5 @@ def health() -> dict[str, str]:
 
 
 api.include_router(pipelines.router)
+api.include_router(metrics.router)
 app.include_router(api)

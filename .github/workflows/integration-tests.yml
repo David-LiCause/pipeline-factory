@@ -10,6 +10,8 @@
 # for the export step, in dev.
 #   gh workflow run integration-tests.yml -f name=clinicaltrials_gov -f step=export -f branch=claude/x
 name: Integration tests
+# The web app finds its runs of a whole pipeline by this title.
+run-name: "Integration tests: ${{ inputs.name }}${{ inputs.step != 'pipeline' && format(' ({0})', inputs.step) || '' }}"
 
 on:
   workflow_dispatch:

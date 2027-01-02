@@ -2488,6 +2488,7 @@ dependencies = [
 [package.dev-dependencies]
 app = [
     { name = "fastapi" },
+    { name = "psycopg2-binary" },
     { name = "uvicorn" },
 ]
 dev = [
@@ -2512,6 +2513,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 app = [
     { name = "fastapi", specifier = ">=0.170.9" },
+    { name = "psycopg2-binary", specifier = ">=2.9.13" },
     { name = "uvicorn", specifier = ">=0.58.0" },
 ]
 dev = [

@@ -1,92 +1,57 @@
-// The run button of a check tab. Runs can cost money, so the button asks first, then follows the run
-// on GitHub Actions. The tab places the two parts: `button`, and `panel` (the question, then how the
-// run is going).
+// The run button of a results tab. It can ask first, then follows the run on GitHub Actions. The tab
+// places the two parts: `button`, and `panel` (the question, then how the run is going).
 
 import { RiPlayFill } from "@remixicon/react"
 import { useState, type ReactNode } from "react"
 
-import type { CheckTab } from "@/api/checks"
-import { useTestRun, type CoverageKind } from "@/api/coverage"
+import { useGitHubRun, type Check } from "@/api/metrics"
 import { RunStatus } from "@/components/RunStatus"
 import { Button } from "@/components/ui"
-import { dollars } from "@/lib/format"
 
-const PROMINENT = "min-h-11 px-5 text-name"
-
-/** A run button alone, for runs that don't ask first. */
-export function RunButton({
-  label,
-  busyLabel = label,
-  busy,
-  prominent = false,
-  autoFocus,
-  onClick,
-}: {
-  label: string // e.g. "Run evals"
-  busyLabel?: string // while it runs, e.g. "Running evals…"
-  busy: boolean
-  prominent?: boolean // large and black, for the tab's main action
-  autoFocus?: boolean
-  onClick: () => void
-}) {
-  return (
-    <Button variant={prominent ? "primary" : "secondary"} className={prominent ? PROMINENT : undefined} disabled={busy} autoFocus={autoFocus} onClick={onClick}>
-      {prominent && !busy && <RiPlayFill className="mr-2 -ml-1 size-4 shrink-0" aria-hidden />}
-      {busy ? busyLabel : label}
-    </Button>
-  )
-}
+const LARGE = "min-h-11 px-5 text-name"
 
 export function useRunControls({
-  kind,
   name,
-  tab,
+  check,
   label,
-  busyLabel = label,
   confirm,
   canRun,
   loading,
-  resultsFrom,
-  prominent = false,
+  lastSavedAt,
 }: {
-  kind: CoverageKind
-  name: string // folder name
-  tab: CheckTab // which check the button runs
-  label: string // e.g. "Run evals"
-  busyLabel?: string // the button while it runs, e.g. "Running evals…"
-  confirm: ReactNode // what the reader is asked to confirm; see `costWarning`
+  name: string // the pipeline
+  check: Check // what the run measures
+  label: string // e.g. "Run in dev"
+  confirm?: ReactNode // what the reader is asked first, if anything
   canRun: boolean
   loading: boolean // the results are being reloaded
-  resultsFrom?: string // when the results on the page were made
-  prominent?: boolean // a large black button, for the tab's main action
-}): { button: ReactNode; panel: ReactNode; busy: boolean } {
-  const checkRun = useTestRun(`/checks/${kind}/${name}/${tab}`, ["checks", kind, name], canRun)
+  lastSavedAt?: string | null // when the newest saved result started
+}): { button: ReactNode; panel: ReactNode } {
+  const github = useGitHubRun(name, check, canRun)
   const [asking, setAsking] = useState(false)
   const [cancelled, setCancelled] = useState(false)
-  const busy = checkRun.starting || checkRun.running
+  if (!canRun) return { button: null, panel: null }
+  const busy = github.starting || github.running
 
   return {
-    busy,
-    button: canRun && !asking && (
+    button: !asking && (
       // After Cancel, focus comes back here.
-      <RunButton prominent={prominent} busy={busy} label={label} busyLabel={busyLabel} autoFocus={cancelled} onClick={() => setAsking(true)} />
+      <Button className={LARGE} disabled={busy} autoFocus={cancelled} onClick={() => (confirm ? setAsking(true) : github.start())}>
+        {!busy && <RiPlayFill className="mr-2 -ml-1 size-4 shrink-0" aria-hidden />}
+        {busy ? "Running…" : label}
+      </Button>
     ),
     panel: (
       <>
         {asking && (
           <div role="group" aria-label="Confirm the run" className="mb-4 flex flex-wrap items-center gap-3 rounded-card border border-rule bg-surface p-4">
-            <p className="mr-auto text-detail">{confirm}</p>
-            <Button variant="secondary" className={prominent ? "min-h-11" : undefined} onClick={() => { setAsking(false); setCancelled(true) }}>Cancel</Button>
-            <Button autoFocus className={prominent ? PROMINENT : undefined} onClick={() => { setAsking(false); setCancelled(false); checkRun.start() }}>{label}</Button>
+            <p className="mr-auto max-w-[60ch] text-detail">{confirm}</p>
+            <Button variant="secondary" className="min-h-11" onClick={() => { setAsking(false); setCancelled(true) }}>Cancel</Button>
+            <Button autoFocus className={LARGE} onClick={() => { setAsking(false); setCancelled(false); github.start() }}>{label}</Button>
           </div>
         )}
-        <RunStatus {...checkRun} loading={loading} resultsFrom={resultsFrom} />
+        <RunStatus {...github} loading={loading} lastSavedAt={lastSavedAt} />
       </>
     ),
   }
-}
-
-/** The usual question before a run. */
-export function costWarning(lastCost: number | null | undefined): string {
-  return `This calls real services, which can cost money. ${lastCost != null ? `The last run cost ${dollars(lastCost)}.` : "No cost has been recorded yet."}`
 }

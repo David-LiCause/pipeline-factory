@@ -1,9 +1,11 @@
 # Web app
 
 Shows what Pipeline Factory is and what it has built. The main page explains what people review and how a pipeline gets
-built, then lists the pipelines. Each pipeline has its own page, with its README and a graph of its data flow.
+built, then lists the pipelines. Each pipeline has its own page, with its README, a graph of its data flow, what a run
+costs and how much of it is tested.
 
-Everything comes from the files in this repo, so the app needs no login and no `.env`.
+Cost and test coverage come from the [saved results](../standards/docs/testing.md#saved-results) in Supabase. Everything
+else comes from the files in this repo.
 
 ## Run it
 
@@ -16,13 +18,32 @@ make app                   # then open http://localhost:5173. Ctrl+C stops it
 
 `make app` starts the web app on port 5173 and the API on port 8000. Both reload when you change their code.
 
+**Two things are optional:**
+
+- **To see cost and test coverage,** set `METRICS_DATABASE_URL` in `.env`, with the login that can only read the results.
+  Without it, those two tabs say that the app isn't connected.
+- **To use the run buttons,** sign in to GitHub with `gh auth login`.
+
+### Run buttons
+
+They only appear with `make app`, for a pipeline that has the code they need.
+
+| Tab | Starts | |
+| --- | --- | --- |
+| **Cost metrics** | `integration-tests.yml` | Runs the whole pipeline in dev. It asks first, because it uses the shared limit of about 30 GiB a day |
+| **Test coverage** | `save-metrics.yml` | Runs the tests, and uses no BigQuery |
+
+The app can't start anything else, and no prd run. It always starts from `main`, and only passes on the pipeline's name.
+The API refuses a request from another website, and the hosted app refuses them all. The code is in
+`routes/metrics.py` and `github.py`.
+
 ## Where things are
 
 | Folder | What's in it |
 | --- | --- |
 | `web/` | The frontend: React, TypeScript, Vite and Tailwind. Pages are in `src/pages/`, and colors and motion in `src/index.css` |
-| `api/` | The backend: FastAPI. It finds the pipelines and reads their READMEs with `shared/readme.py`. `vercel_app.py` starts it on Vercel |
-| `supabase/` | The database tables for run costs and test coverage. [GitHub saves to them](../standards/docs/testing.md#saved-results), and nothing reads them yet |
+| `api/` | The backend: FastAPI. It finds the pipelines and reads their READMEs with `shared/readme.py`, and reads the saved results. `local.py` starts it for `make app`, and `vercel_app.py` on Vercel |
+| `supabase/` | The database tables for run costs and test coverage. [GitHub saves to them](../standards/docs/testing.md#saved-results), and the API reads them |
 
 [`DESIGN.md`](../DESIGN.md) says how the app looks, and [`PRODUCT.md`](../PRODUCT.md) who it's for.
 
@@ -50,7 +71,7 @@ Vercel hosts the app as one site, set up in [`vercel.json`](../vercel.json):
 If the API starts to read another file or folder, check that `excludeFiles` doesn't leave it out.
 `api/tests/test_vercel_app.py` compares the API with only those files to the one with the full repo.
 
-The site is read-only and needs no secrets. Each merge to `main` updates it, and each pull request gets its own preview.
+The site is read-only. Its only secret is the login for the results, which can only read them. Each merge to `main` updates it, and each pull request gets its own preview.
 
 ### Set it up once
 
@@ -59,7 +80,7 @@ Only the owner does this, once `vercel.json` is on `main`.
 1. **Create the project:** open [vercel.com/new](https://vercel.com/new) and import this repo. If it isn't listed, click
    **Adjust GitHub App Permissions** and add it.
 2. **Check two settings:** **Framework Preset** is **Services**, and **Root Directory** is the repo's root (`./`). Leave the
-   rest as it is, and add no environment variables.
+   rest as it is.
 3. **Click Deploy.** The first deployment goes live at a `vercel.app` address.
 4. **Check the site** at that address: open a pipeline, then reload its page. `/api/nope` should say "Not Found".
 5. **Add the domain:** in the project, open **Settings > Domains**, click **Add Existing** and enter
@@ -69,8 +90,8 @@ Only the owner does this, once `vercel.json` is on `main`.
 7. **Require the new check,** once the pull request that adds it is merged: in the repo on GitHub, open **Settings > Rules >
    Rulesets > main**. Under **Require status checks to pass**, click **Add checks**, pick `Checks / Web app` from GitHub
    Actions and save. A pull request opened before then has to merge `main` in first.
-
-## Not built yet
-
-- **Cost metrics and Test coverage tabs:** some of their code is in `web/src/components/`, copied from the Workflow Factory
-  repo. No page uses it yet.
+8. **Connect the results:** in Supabase, open the `pipeline-factory` project, click **Connect** and copy the **Transaction
+   pooler** address, which has port 6543. Change the user from `postgres.<project>` to `metrics_reader.<project>`, and put
+   in that login's password. In Vercel, open **Settings > Environment Variables** and add it as `METRICS_DATABASE_URL`, for
+   **Production** only, marked **Sensitive**. Then redeploy from **Deployments**, because a change only reaches new ones.
+   Without it, the two results tabs say that the app isn't connected, as they do in previews.

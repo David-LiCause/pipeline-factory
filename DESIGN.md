@@ -237,8 +237,11 @@ The overview graphic is the only thing that plays by itself (see Overview graphi
 - **Metric card:** tinted fill and border. A label at the top, a large value, then one line of detail in the type's quiet color.
 - **Record card:** one pipeline. White with a grey border, a small neutral icon, a name and a short description. At the foot, a tag for each step that's built, then the status in words: "Building" or "Built", and "Not approved yet" when the README says so or has open questions. The border darkens on hover.
 - **Table:** no outer box or stripes. Quiet header text, thin lines between rows, and numbers right-aligned in tabular figures.
-- **Tabs:** plain text, with an ink underline on the current tab. Detail pages use this order: README (the default, in capitals), then Data flow. Cost metrics and Test coverage will follow them, but aren't built yet. A tab that doesn't apply is left out, not shown empty or disabled.
+- **Tabs:** plain text, with an ink underline on the current tab. Detail pages use this order: README (the default, in capitals), Data flow, Cost metrics, then Test coverage. A tab that doesn't apply is left out, not shown empty or disabled.
 - **README tab:** the pipeline's README without its title and header block. A "Proposed by AI, not approved yet" note becomes a grey call-out at the top. A README with open questions and no note gets a short one of its own. Open questions stay visible.
+- **Cost metrics tab:** a table with a row for each step, then a total, for 1, 10 and 100 runs. 10 and 100 are labelled as estimates. On phones, each row becomes a short list. Below it, a line says whether it was measured in prd or dev, and when. A failed step, an unknown cost or a missing step is named in words, and then there is no total. "$0.00" and "Unknown" are never mixed up.
+- **Test coverage tab:** one row for each result, with its value in large figures, then the date of the run.
+- **Both results tabs:** "Not measured yet" is a grey notice, and only for a pipeline with no results. If the results can't be read, the notice says that instead. The run button is at the top right, and only in the app started with `make app`. The cost run asks first.
 - **Buttons:** the main action is ink with white text. Others are white with a thin border. One main button per view.
 - **Sidebar item:** the current item has a surface background and ink text, with no color.
 - **Charts:** the page's type mark color first, then ink, then grey. Light gridlines, and direct labels instead of a legend where they fit.

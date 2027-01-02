@@ -2,8 +2,8 @@
 
 import { RiLoader4Line } from "@remixicon/react"
 
-import type { TestRun } from "@/api/coverage"
-import { ErrorText, WarnText } from "@/components/ui"
+import type { GitHubRun } from "@/api/metrics"
+import { ErrorText, GitHubRunLink, WarnText } from "@/components/ui"
 
 export function RunStatus({
   run,
@@ -11,35 +11,36 @@ export function RunStatus({
   starting,
   error,
   loading,
-  resultsFrom,
+  lastSavedAt,
 }: {
-  run?: TestRun | null
+  run?: GitHubRun | null
   running: boolean
   starting: boolean
   error: Error | null
   loading: boolean // the results are being reloaded
-  resultsFrom?: string // when the results on the page were made
+  lastSavedAt?: string | null // when the newest saved result started
 }) {
   const busy = starting || running
-  // The job saves its results before it completes, so a completed run newer than them saved none.
+  // A run saves its results before it completes, so a completed run newer than them saved none.
   const savedNothing =
-    run?.status === "completed" && !loading && (!resultsFrom || new Date(run.started_at) > new Date(resultsFrom))
-  const runLink = run && <a href={run.url} target="_blank" rel="noreferrer" className="text-ink underline decoration-rule-strong hover:decoration-ink">View on GitHub</a>
+    run?.status === "completed" && !loading && (!lastSavedAt || new Date(run.started_at) > new Date(lastSavedAt))
   return (
     <>
       <div role="status">
         {busy && (
-          <p className="flex items-center gap-2 text-detail text-quiet">
+          <p className="flex items-center gap-2 pb-3 text-detail text-quiet">
             <RiLoader4Line className="size-4 shrink-0 animate-spin text-ink" aria-hidden />
             <span>
-              {running ? "Running on GitHub Actions. This page updates when it finishes." : "Starting on GitHub Actions…"}
+              {running ? "Running on GitHub Actions. This page updates when it finishes." : "Starting on GitHub Actions…"}{" "}
+              {running && run && <GitHubRunLink url={run.url} />}
             </span>
-            {running && runLink}
           </p>
         )}
       </div>
       {!busy && error && <ErrorText>{error.message}</ErrorText>}
-      {!busy && savedNothing && <WarnText>The last run finished without saving results. {runLink}</WarnText>}
+      {!busy && run && savedNothing && (
+        <WarnText>The last run finished without saving results. <GitHubRunLink url={run.url} /></WarnText>
+      )}
     </>
   )
 }

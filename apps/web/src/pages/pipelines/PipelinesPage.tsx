@@ -20,7 +20,7 @@ export function PipelineIndex() {
       title="Pipelines"
       last
       count={count === undefined ? undefined : `${count} pipeline${count === 1 ? "" : "s"}`}
-      description="Open one to read its README and see how its data flows."
+      description="Open one to read its README, and see its data flow, cost and test coverage."
     >
       {pipelines.isPending && <Quiet>Loading pipelines…</Quiet>}
       {pipelines.error && <ErrorText>{pipelines.error.message}</ErrorText>}

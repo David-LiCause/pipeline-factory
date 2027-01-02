@@ -91,12 +91,15 @@ integration-tests: ## Run a pipeline, or one step of it, against the real servic
 
 # The web app
 
-# Needs no login or .env. First time: npm --prefix apps/web ci
+# First time: npm --prefix apps/web ci. Needs no login or .env, but the results tabs only work with
+# METRICS_DATABASE_URL in .env. pipeline_factory_api.local turns on the run buttons, which start runs on
+# GitHub as you, so keep it on this machine: never give it another --host.
 # The API is on port 8000, and the web app passes /api on to it. If either one stops, so does the
 # other.
 app: ## Start the web app on http://localhost:5173. Ctrl+C stops it
 	@trap 'trap - EXIT INT TERM; kill 0' EXIT INT TERM; \
-	(uv run python -m uvicorn pipeline_factory_api.main:app --app-dir apps/api/src --port 8000 \
+	(uv run python -m uvicorn pipeline_factory_api.local:app --app-dir apps/api/src \
+		--host 127.0.0.1 --port 8000 \
 		--reload --reload-dir apps/api/src --reload-dir shared; kill 0) & \
 	(npm --prefix apps/web run dev -- --strictPort; kill 0) & \
 	wait

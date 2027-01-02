@@ -15,10 +15,13 @@ def test_health():
 
 
 def test_it_runs_without_the_packages_that_pipelines_need():
-    """In a new process, because the tests in this one have already loaded them."""
+    """Nor the database package, which only the results tabs need.
+
+    In a new process, because the tests in this one have already loaded them.
+    """
     script = """
 import sys
-for name in ("dlt", "dbt", "google", "psycopg", "dotenv", "pandas", "yaml"):
+for name in ("dlt", "dbt", "google", "psycopg", "psycopg2", "dotenv", "pandas", "yaml"):
     sys.modules[name] = None  # so importing it fails
 from pipeline_factory_api.routes.pipelines import get_pipeline, list_pipelines
 from pipeline_factory_api.main import app
