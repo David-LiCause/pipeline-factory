@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from pipeline_factory_api.database import URL_VAR
+from pipeline_factory_api.routes import metrics as route
 
 from shared.settings import ROOT
 
@@ -59,6 +60,12 @@ class Results:
 @pytest.fixture(autouse=True)
 def no_real_database(monkeypatch):
     monkeypatch.delenv(URL_VAR, raising=False)
+
+
+@pytest.fixture(autouse=True)
+def nothing_kept():
+    """Each test starts without the results that the API kept in another one."""
+    route.kept.clear()
 
 
 @pytest.fixture
