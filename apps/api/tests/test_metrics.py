@@ -1,14 +1,17 @@
 """The saved results, read from a local file with the real tables."""
 
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 import psycopg2
 import pytest
 from fastapi.testclient import TestClient
-from pipeline_factory_api import metrics
+from pipeline_factory_api import database, metrics
 from pipeline_factory_api.database import URL_VAR
 from pipeline_factory_api.main import app
 from pipeline_factory_api.routes import metrics as route
+
+from shared.encryption import SUPABASE_CERTIFICATE
 
 client = TestClient(app)
 GITHUB_RUN = "https://github.com/o/r/actions/runs/"
@@ -63,6 +66,7 @@ def test_nothing_billed_is_not_the_same_as_unknown(results):
     assert get()["cost"]["run"]["total_usd"] == 0
     results.run("ingest", 2, cost_usd=0)
     results.run("transform", 2, cost_usd=None)
+    route.kept.clear()  # as if a minute had passed
     cost = get()["cost"]
     assert cost["run"]["actions_url"] == f"{GITHUB_RUN}1"
     assert [step["cost_usd"] for step in cost["newer"]["steps"]] == [0, None]
@@ -183,6 +187,7 @@ def test_coverage_is_from_the_last_run_that_measured_it(results):
     source = {"started_at": "2027-01-03T00:00:00Z", "actions_url": f"{GITHUB_RUN}2"}
     assert get()["coverage"] == {"run": given | models | source, "newer": None}
     results.run("tests", 3, status="failed")
+    route.kept.clear()  # as if a minute had passed
     assert get()["coverage"] == {
         "run": given | models | source,
         "newer": {"started_at": "2027-01-04T00:00:00Z", "actions_url": f"{GITHUB_RUN}3"},
@@ -221,6 +226,70 @@ def test_a_problem_never_shows_or_logs_the_login(monkeypatch, caplog, capfd, url
     assert client.get("/api/pipelines").status_code == 200
 
 
+@pytest.fixture
+def connections(monkeypatch):
+    """Notes each time the API connects to the results."""
+    opened = []
+    connect = database.read_sqlite
+
+    def read(*args):
+        opened.append(1)
+        time.sleep(0.05)  # so that requests at the same time overlap
+        return connect(*args)
+
+    monkeypatch.setattr(database, "read_sqlite", read)
+    return opened
+
+
+def test_results_are_kept_for_a_minute(monkeypatch, results, connections):
+    now = time.time()
+    monkeypatch.setattr(route.time, "time", lambda: now)
+    first = get()
+    results.run("ingest")
+    now += 59
+    assert get() == first
+    assert len(connections) == 1
+    get("hugging_face")  # each pipeline has its own
+    assert len(connections) == 2
+    now += 2
+    assert get()["cost"]["run"]
+    assert len(connections) == 3
+
+
+def test_a_problem_is_kept_for_ten_seconds(monkeypatch, tmp_path, connections):
+    monkeypatch.setenv(URL_VAR, f"sqlite:///{tmp_path}/none.db")
+    now = time.time()
+    monkeypatch.setattr(route.time, "time", lambda: now)
+    problem = get()["problem"]
+    now += 9
+    assert get()["problem"] == problem == "The saved results can't be reached right now."
+    assert len(connections) == 1
+    now += 2
+    get()
+    assert len(connections) == 2
+
+
+def test_requests_at_the_same_time_share_one_connection(results, connections):
+    with ThreadPoolExecutor(8) as pool:
+        found = list(pool.map(lambda _: get(), range(8)))
+    assert len(connections) == 1
+    assert found == [found[0]] * 8
+
+
+def test_only_known_pipelines_are_kept(results, connections):
+    client.get("/api/pipelines/nope/metrics")
+    get()
+    assert (list(route.kept), len(connections)) == ([NAME], 1)
+
+
+def test_the_local_app_always_reads_again(monkeypatch, results, connections):
+    monkeypatch.setattr(app.state, "runs_allowed", True, raising=False)
+    assert get()["cost"]["run"] is None
+    results.run("ingest")
+    assert get()["cost"]["run"]
+    assert (len(connections), route.kept) == (2, {})
+
+
 def test_a_slow_database_does_not_hold_up_the_page(monkeypatch):
     monkeypatch.setattr(route, "READ_SECONDS", 0.05)
     monkeypatch.setattr(metrics, "read", lambda *_: time.sleep(0.5))
@@ -228,10 +297,16 @@ def test_a_slow_database_does_not_hold_up_the_page(monkeypatch):
 
 
 @pytest.mark.parametrize(
-    ("given", "used"),
-    [("", "require"), ("?sslmode=disable", "require"), ("?sslmode=verify-full", "verify-full")],
+    ("host", "given", "used"),
+    [
+        ("host", "", "require"),
+        ("host", "?sslmode=disable", "require"),
+        ("host", "?sslmode=verify-full", "verify-full"),
+        ("a.pooler.supabase.com", "", "verify-full"),
+        ("a.pooler.supabase.com", "?sslmode=disable", "verify-full"),
+    ],
 )
-def test_the_connection_is_encrypted_read_only_and_short(monkeypatch, given, used):
+def test_the_connection_is_encrypted_read_only_and_short(monkeypatch, host, given, used):
     asked, settings = {}, {}
 
     class Stop(Exception):
@@ -250,8 +325,9 @@ def test_the_connection_is_encrypted_read_only_and_short(monkeypatch, given, use
         return Connection()
 
     monkeypatch.setattr(psycopg2, "connect", connect)
-    monkeypatch.setenv(URL_VAR, f"postgresql://u:p@host:6543/postgres{given}")
+    monkeypatch.setenv(URL_VAR, f"postgresql://u:p@{host}:6543/postgres{given}")
     get()
     assert (asked["sslmode"], asked["port"]) == (used, "6543")
+    assert asked.get("sslrootcert") == (str(SUPABASE_CERTIFICATE) if host != "host" else None)
     assert asked["connect_timeout"] <= 5
     assert settings == {"readonly": True, "closed": True}

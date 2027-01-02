@@ -8,7 +8,6 @@ from __future__ import annotations
 import csv
 import hashlib
 import io
-import zipfile
 from collections.abc import Iterator
 from datetime import UTC, date, datetime
 
@@ -16,7 +15,7 @@ import dlt
 from dlt.extract import DltResource
 from dlt.sources.helpers import requests
 
-from shared.ingest import raw_files, runner
+from shared.ingest import downloads, raw_files, runner
 from shared.settings import Run
 
 NAME = "cms_medicare_ncd"
@@ -38,6 +37,10 @@ MIN_ROWS = {
     "src__ncd_pblctn_ref": 1,
 }
 
+# The most to download, and to unpack from each ZIP. It's below the shared default because memory
+# holds the ZIPs, the CSVs and their rows all at once. The download was 1.3 MB in January 2027.
+MAX_BYTES = 1 * downloads.GIB
+
 QUIET_DAYS = 90  # warn if CMS hasn't updated any policy for longer than this
 
 # Some policy texts are longer than Python's default limit for one CSV field.
@@ -46,14 +49,11 @@ csv.field_size_limit(10_000_000)
 
 def read_csvs(download: bytes) -> dict[str, str]:
     """Get the CSVs out of the ZIP inside the downloaded ZIP, keyed by table name."""
-    with zipfile.ZipFile(io.BytesIO(download)) as outer:
-        inner_bytes = outer.read("ncd_csv.zip")
-    with zipfile.ZipFile(io.BytesIO(inner_bytes)) as inner:
-        csvs = {
-            name.removesuffix(".csv"): inner.read(name).decode("utf-8-sig")
-            for name in inner.namelist()
-            if name.endswith(".csv")
-        }
+    inner = downloads.unzip(download, "ncd.zip", "ncd_csv.zip", MAX_BYTES)["ncd_csv.zip"]
+    csvs = {
+        name.removesuffix(".csv"): content.decode("utf-8-sig")
+        for name, content in downloads.unzip(inner, "ncd_csv.zip", "*.csv", MAX_BYTES).items()
+    }
     if missing := sorted(KEYS.keys() - csvs.keys()):
         raise ValueError(f"The download is missing {missing}. It has {sorted(csvs)}")
     if new := sorted(csvs.keys() - KEYS.keys()):
@@ -120,7 +120,10 @@ def saved_hash(pipeline: dlt.Pipeline) -> str | None:
 
 
 def download() -> bytes:
-    return requests.get(URL).content
+    content = io.BytesIO()
+    with requests.get(URL, stream=True) as response:
+        downloads.save(response, content, URL, MAX_BYTES)
+    return content.getvalue()
 
 
 def run(run: Run) -> None:

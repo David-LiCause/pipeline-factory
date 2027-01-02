@@ -15,6 +15,7 @@ import pytest
 from shared import dbt, metrics, results
 from shared import run as command_line
 from shared.clients import bigquery
+from shared.encryption import SUPABASE_CERTIFICATE
 from shared.settings import ROOT, Run
 
 LOGIN = "postgresql://writer:hunter2@db.example.com:5432/postgres"
@@ -257,6 +258,14 @@ def test_the_connection_is_always_encrypted_and_never_waits_long(on_github, data
     command_line.main(["ingest", "demo"])
     options = database.options
     assert (options["sslmode"], options["connect_timeout"]) == ("require", results.CONNECT_LIMIT)
+
+
+def test_supabase_has_to_prove_who_it_is(on_github, database, pipeline, monkeypatch):
+    url = "postgresql://writer:hunter2@a.pooler.supabase.com/postgres?sslmode=disable"
+    monkeypatch.setenv(results.LOGIN, url)
+    command_line.main(["ingest", "demo"])
+    assert database.options["sslmode"] == "verify-full"
+    assert database.options["sslrootcert"] == str(SUPABASE_CERTIFICATE)
 
 
 @pytest.fixture

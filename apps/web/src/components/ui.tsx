@@ -327,8 +327,9 @@ export function ResultsHead({ title, intro, button, note }: { title: string; int
   )
 }
 
-/** A link to a run on GitHub Actions, inside a sentence. */
+/** A link to a run on GitHub Actions, inside a sentence. An address on any other site is only text. */
 export function GitHubRunLink({ url }: { url: string }) {
+  if (!url.startsWith("https://github.com/")) return <span className="[overflow-wrap:anywhere]">{url}</span>
   return (
     <a href={url} target="_blank" rel="noreferrer" className="text-ink underline decoration-rule-strong hover:decoration-ink">
       View on GitHub

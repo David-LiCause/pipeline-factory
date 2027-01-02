@@ -72,6 +72,7 @@ def test_it_shows_the_same_as_the_full_repo(tmp_path, results):
     files = kept_files()
     assert ENTRY_FILE in files
     assert "shared/run.py" not in files
+    assert "shared/supabase-ca.crt" in files  # without it, the API can't connect to Supabase
     for file in files:
         copy = tmp_path / "repo" / file
         copy.parent.mkdir(parents=True, exist_ok=True)
@@ -127,3 +128,17 @@ def test_only_api_paths_go_to_the_api():
     assert CONFIG["services"]["web"]["rewrites"] == [
         {"source": "/(.*)", "destination": "/index.html"}
     ]
+
+
+def test_every_response_has_the_browser_protections():
+    """Each service has its own copy, which is the form that Vercel documents for services."""
+    for service in CONFIG["services"].values():
+        (rule,) = service["headers"]
+        assert rule["source"] == "/(.*)"
+        headers = {header["key"]: header["value"] for header in rule["headers"]}
+        assert headers["X-Content-Type-Options"] == "nosniff"
+        assert headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+        policy = headers["Content-Security-Policy"].split("; ")
+        assert {"default-src 'self'", "object-src 'none'", "frame-ancestors 'none'"} <= set(policy)
+        # Only styles can be inline, because the Mermaid graphs need them.
+        assert [part for part in policy if "unsafe" in part] == ["style-src 'self' 'unsafe-inline'"]

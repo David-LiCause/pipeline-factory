@@ -5,9 +5,10 @@ from datetime import date
 import pyarrow as pa
 import pyarrow.parquet as pq
 import pytest
+import requests
 
 from pipelines.hugging_face.ingest import pipeline as hf
-from shared.ingest import raw_files
+from shared.ingest import downloads, raw_files
 from shared.settings import Run
 
 FILES = {"model": "models.parquet", "dataset": "datasets.parquet", "space": "spaces.parquet"}
@@ -56,6 +57,7 @@ class FakeHub:
         self.pages = [[{"_id": "s1", "id": "org/demo", "models": ["org/a1"], "datasets": []}]]
         self.page_headers = {}
         self.downloaded = []
+        self.tokens = {}  # the login each address was sent
 
     def publish(self, day, **files):
         """One commit per file, as hub-stats does it. publish(day, model=[rows])"""
@@ -78,6 +80,7 @@ class FakeHub:
         return self.state(revision)[name][0]
 
     def post(self, url, json, headers):
+        self.tokens[url] = headers.get("Authorization")
         revision = url.rsplit("/", 1)[1]
         return Response(
             [
@@ -88,6 +91,7 @@ class FakeHub:
         )
 
     def get(self, url, params=None, headers=None, stream=False):
+        self.tokens[url] = headers.get("Authorization")
         if stream:
             self.downloaded.append(url)
             return Response(self.file(url))
@@ -361,3 +365,68 @@ def test_a_copy_without_an_id_fails(ingest, hub):
     hub.publish("2025-02-05", model=[{"_id": "k1", "likes": 1}])
     with pytest.raises(Exception, match="id"):
         ingest()
+
+
+def test_only_hugging_face_gets_the_token(ingest, hub, monkeypatch):
+    monkeypatch.setenv("HF_TOKEN", "hunter2")
+    hub.pages = [[], [{"_id": "s1", "id": "o/one", "models": ["o/m"]}]]
+    answer = hub.get
+
+    def get(url, **options):
+        response = answer(url, **options)
+        if url == f"{hf.API}/spaces":
+            response.links = {"next": {"url": "https://example.com/api/spaces?cursor=1"}}
+        return response
+
+    monkeypatch.setattr(hub, "get", get)
+    query = ingest()
+    assert count(query, "src__space_links") == 1  # the link was followed
+    assert hub.tokens.pop("https://example.com/api/spaces?cursor=1") is None
+    assert set(hub.tokens.values()) == {"Bearer hunter2"}
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://huggingface.co/api",
+        "https://huggingface.co.example.com/api",
+        "https://huggingface.co@example.com/api",
+        "https://example.com\\@huggingface.co/api",
+    ],
+)
+def test_an_address_that_only_looks_like_hugging_face_gets_no_token(monkeypatch, url):
+    monkeypatch.setenv("HF_TOKEN", "hunter2")
+    assert hf.headers(url) == {}
+
+
+def test_a_redirect_to_another_site_gets_no_token(monkeypatch, tmp_path):
+    """Hugging Face redirects each download to its file servers."""
+    monkeypatch.setenv("HF_TOKEN", "hunter2")
+    sent = []
+
+    def send(adapter, request, **options):
+        sent.append((request.url, request.headers.get("Authorization")))
+        response = requests.Response()
+        response.request, response.url = request, request.url
+        response.status_code, response.raw = 200, io.BytesIO(b"data")
+        if len(sent) == 1:
+            response.status_code, response.raw = 302, io.BytesIO()
+            response.headers["location"] = "https://files.example.com/file"
+        return response
+
+    monkeypatch.setattr(requests.adapters.HTTPAdapter, "send", send)
+    hf.download(f"{hf.HUB}/file", tmp_path / "file")
+    assert (tmp_path / "file").read_bytes() == b"data"
+    assert sent == [
+        ("https://huggingface.co/file", "Bearer hunter2"),
+        ("https://files.example.com/file", None),
+    ]
+
+
+def test_a_file_over_the_limit_stops_the_load(ingest, hub, monkeypatch):
+    query = ingest()
+    hub.publish("2025-02-05", model=[asset(8)])
+    monkeypatch.setattr(downloads.save, "__defaults__", (10,))
+    with pytest.raises(downloads.TooLarge, match=r"downloading https://.*/models\.parquet"):
+        ingest()
+    assert query("select _id from src__models") == [("k1",)]

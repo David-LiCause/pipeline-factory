@@ -5,9 +5,11 @@ import google.auth
 import pytest
 from google.auth import impersonated_credentials
 from google.auth.credentials import AnonymousCredentials
+from psycopg2.extensions import parse_dsn
 
 from shared.clients import bigquery, supabase
 from shared.clients import google as login
+from shared.encryption import SUPABASE_CERTIFICATE
 from shared.settings import Run
 
 # Kept from before the no_cloud fixture replaces it.
@@ -111,6 +113,30 @@ def test_supabase_errors_hide_the_connection_string(url):
     assert "SUPABASE_DB_URL" in str(error.value)
     assert "hunter2" not in str(error.value) and "someone" not in str(error.value)
     assert error.value.__context__ is None  # nothing else is printed with it
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        ("a.pooler.supabase.com/postgres", ("verify-full", str(SUPABASE_CERTIFICATE))),
+        (
+            "a.pooler.supabase.com/postgres?sslmode=disable&sslrootcert=other",
+            ("verify-full", str(SUPABASE_CERTIFICATE)),
+        ),
+        ("localhost/postgres", ("require", None)),
+        ("localhost/postgres?sslmode=disable", ("disable", None)),
+    ],
+)
+def test_the_export_checks_that_the_server_is_supabase(monkeypatch, address, expected):
+    asked = []
+    monkeypatch.setattr(
+        supabase.psycopg2, "connect", lambda dsn: asked.append(dsn) or SimpleNamespace(close=int)
+    )
+    credentials = supabase.supabase_credentials(f"postgresql://u:p@{address}")
+    # dlt connects with the same address.
+    assert asked == [credentials.to_native_representation()]
+    options = parse_dsn(asked[0])
+    assert (options["sslmode"], options.get("sslrootcert")) == expected
 
 
 @pytest.mark.parametrize(("megabytes", "fails"), [(399, False), (401, True)])

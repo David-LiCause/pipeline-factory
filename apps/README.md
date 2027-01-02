@@ -73,6 +73,12 @@ If the API starts to read another file or folder, check that `excludeFiles` does
 
 The site is read-only. Its only secret is the login for the results, which can only read them. Each merge to `main` updates it, and each pull request gets its own preview.
 
+- **Results can be a minute old.** The API keeps each pipeline's results for 60 seconds, and a problem for 10, so that many
+  visits don't open many database connections. `make app` always reads them again.
+- **The browser only loads what the site itself serves,** because of the `Content-Security-Policy` in `vercel.json`. To use
+  a font, image, script or API from another site, add it there, in both services. `make app` doesn't send these headers, so
+  check the preview.
+
 ### Set it up once
 
 Only the owner does this, once `vercel.json` is on `main`.
@@ -95,3 +101,5 @@ Only the owner does this, once `vercel.json` is on `main`.
    in that login's password. In Vercel, open **Settings > Environment Variables** and add it as `METRICS_DATABASE_URL`, for
    **Production** only, marked **Sensitive**. Then redeploy from **Deployments**, because a change only reaches new ones.
    Without it, the two results tabs say that the app isn't connected, as they do in previews.
+9. **Limit requests:** in the project, open **Firewall > Configure** and add a rule. If the **Request Path** starts with
+   `/api/`, then **Rate Limit**: 60 requests in 60 seconds, by IP address. Save it, then review and publish the changes.

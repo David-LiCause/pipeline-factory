@@ -28,6 +28,9 @@ Replace the user `postgres.<project>` with `pipeline_exporter.<project>`, and fi
 `SUPABASE_DB_URL` in `.env`, and as a GitHub Actions secret for prd. Don't add the exported schemas to the project's
 exposed API schemas.
 
+Every connection to Supabase checks that the server is really Supabase, with the public certificate in
+`shared/supabase-ca.crt`. It expires on April 26, 2031, and the file says where to download it.
+
 An export stops if the database passes 400 MB, because the free plan stops at 500 MB.
 
 **Before the first prd export,** give dev its own login. Dev and prd share one today, so a bug in a test could overwrite

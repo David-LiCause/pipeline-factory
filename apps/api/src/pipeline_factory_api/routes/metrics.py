@@ -4,17 +4,34 @@ Runs only work with `make app`. See `check_may_run`.
 """
 
 import asyncio
+import threading
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from pipeline_factory_api import catalog, database, github, metrics
-from pipeline_factory_api.contracts.metrics import Check, GitHubRun, Metrics
+from pipeline_factory_api.contracts.metrics import (
+    Check,
+    Cost,
+    Coverage,
+    GitHubRun,
+    Integration,
+    Metrics,
+)
 from pipeline_factory_api.contracts.pipelines import PipelineDetail
 
 router = APIRouter(prefix="/pipelines/{name}", tags=["metrics"])
 
 READ_SECONDS = 10  # for all of it, because looking up the host has no limit of its own
+KEEP_SECONDS = 60
+KEEP_PROBLEM_SECONDS = 10
+
+Results = tuple[Cost, Coverage, Integration]
+# By pipeline: when to read again, and the results or why they can't be read. find_pipeline only
+# lets through names that exist, so these can't grow past the number of pipelines.
+kept: dict[str, tuple[float, Results | str]] = {}
+locks: dict[str, threading.Lock] = {}
 
 
 def find_pipeline(name: str) -> PipelineDetail:
@@ -46,20 +63,40 @@ def checks_for(pipeline: PipelineDetail) -> list[Check]:
     return [*checks, "coverage"] if built else checks
 
 
+def read_results(pipeline: PipelineDetail) -> Results | str:
+    """The results, or why they can't be read."""
+    try:
+        return metrics.read(pipeline.name, pipeline.steps_built)
+    except database.Unavailable as error:
+        return str(error)
+
+
+def read_kept_results(pipeline: PipelineDetail) -> Results | str:
+    """The same, but kept for a while, so that many visits don't open many database connections."""
+    # Requests for the same pipeline wait here for the one that's reading, then use its answer.
+    with locks.setdefault(pipeline.name, threading.Lock()):
+        read_again_at, found = kept.get(pipeline.name, (0, ""))
+        if time.time() >= read_again_at:
+            found = read_results(pipeline)
+            seconds = KEEP_PROBLEM_SECONDS if isinstance(found, str) else KEEP_SECONDS
+            kept[pipeline.name] = (time.time() + seconds, found)
+        return found
+
+
 Pipeline = Annotated[PipelineDetail, Depends(find_pipeline)]
 
 
 @router.get("/metrics")
 async def get_metrics(request: Request, pipeline: Pipeline) -> Metrics:
     """The results, or why they can't be read. That isn't an error, so the page still works."""
-    problem = cost = coverage = integration = None
+    # Not kept in the local app, so that a new run shows up at once.
+    read = read_results if runs_allowed(request) else read_kept_results
     try:
-        reading = asyncio.to_thread(metrics.read, pipeline.name, pipeline.steps_built)
-        cost, coverage, integration = await asyncio.wait_for(reading, READ_SECONDS)
-    except database.Unavailable as error:
-        problem = str(error)
+        found = await asyncio.wait_for(asyncio.to_thread(read, pipeline), READ_SECONDS)
     except TimeoutError:
-        problem = "The saved results took too long to load."
+        found = "The saved results took too long to load."
+    problem = found if isinstance(found, str) else None
+    cost, coverage, integration = (None, None, None) if isinstance(found, str) else found
     can_run = checks_for(pipeline) if runs_allowed(request) else []
     return Metrics(
         problem=problem, cost=cost, coverage=coverage, integration=integration, can_run=can_run
