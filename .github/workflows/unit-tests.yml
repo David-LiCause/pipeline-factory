@@ -2,6 +2,7 @@
 name: Unit tests
 
 on:
+  workflow_dispatch: # by hand, on any branch
   workflow_call: # pr-checks.yml, for pull requests
   push:
     branches: [main]

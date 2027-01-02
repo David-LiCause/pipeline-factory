@@ -153,6 +153,9 @@ together.
 GitHub's protections (rulesets, branch protection, environments, Actions permissions and repo settings). They can be
 written other ways, so these stay rules: never do them.
 
+Agents may start `integration-tests.yml` and the `run-` workflows, which always use dev when started by hand. They can't
+rerun a run, because that could restart one in prd, so start a new one instead.
+
 ### Claiming a ticket
 
 ```sh
@@ -208,7 +211,8 @@ For a source or destination that needs one:
    environment if agents run there. Never the value.
 2. **`build-ingest` or `build-export`** reads it with `setting("<NAME>")`, and adds the empty name to `.env.example`.
 3. **`launch-pipeline`** passes it on by name in `run-ingest.yml` or `run-export.yml`, `run-pipeline.yml`, the schedule file
-   and `integration-tests.yml`. The last one only passes it for that pipeline. Build skills never edit `.github/`.
+   and `integration-tests.yml`. The step's own file and the last one only pass it for that pipeline. Build skills never
+   edit `.github/`.
 
 ## Launching
 

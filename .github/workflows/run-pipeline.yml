@@ -4,9 +4,22 @@
 #
 # To fix a temporary failure, use "Re-run failed jobs". After a code fix, start a new run instead,
 # because a rerun uses the old commit.
+#
+# "Run workflow" starts it by hand, always in dev: the form has no env, so it falls back to dev. Only a
+# workflow that calls this one can ask for prd. It only works on main.
 name: "Run: pipeline"
 
 on:
+  workflow_dispatch:
+    inputs:
+      name:
+        description: A folder in pipelines/
+        required: true
+        type: string
+      full:
+        description: Drop saved state and redo everything
+        default: false
+        type: boolean
   workflow_call:
     inputs:
       name:
@@ -35,6 +48,12 @@ on:
       SUPABASE_DB_URL:
         required: false
 
+# Started by hand, it waits for other dev runs of the same pipeline. When another workflow calls it, that
+# one is already holding the place in the queue, and waiting for the same place would never end.
+concurrency:
+  group: "${{ github.workflow == 'Run: pipeline' && format('{0}-dev', inputs.name) || format('{0}-pipeline', github.run_id) }}"
+  queue: max # without this, a new run cancels one that's waiting
+
 permissions:
   contents: read
   id-token: write # to log in to Google Cloud without a stored key
@@ -45,7 +64,7 @@ jobs:
     uses: ./.github/workflows/run-ingest.yml
     with:
       name: ${{ inputs.name }}
-      env: ${{ inputs.env }}
+      env: ${{ inputs.env || 'dev' }}
       full: ${{ inputs.full }}
     secrets:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
@@ -60,7 +79,7 @@ jobs:
     uses: ./.github/workflows/run-transform.yml
     with:
       name: ${{ inputs.name }}
-      env: ${{ inputs.env }}
+      env: ${{ inputs.env || 'dev' }}
       full: ${{ inputs.full }}
     secrets:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
@@ -75,7 +94,7 @@ jobs:
     uses: ./.github/workflows/run-export.yml
     with:
       name: ${{ inputs.name }}
-      env: ${{ inputs.env }}
+      env: ${{ inputs.env || 'dev' }}
       full: ${{ inputs.full }}
     secrets:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
