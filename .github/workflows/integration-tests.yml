@@ -1,6 +1,9 @@
-# Runs a pipeline in dev, started by hand. It only works on main, so it tests merged code, the
-# Google Cloud login and the run workflows. Test a branch from a laptop with `make integration-tests`.
+# Runs a pipeline, or one step of it, in dev, started by hand. It only works on main, so it tests
+# merged code, the Google Cloud login and the run workflows. Test a branch from a laptop with
+# `make integration-tests`.
 #   gh workflow run integration-tests.yml -f name=cms_medicare_ncd
+#   gh workflow run integration-tests.yml -f name=cms_medicare_ncd -f step=ingest
+# step=export fails if the pipeline has no export, as it does in `make`. step=pipeline skips it.
 name: Integration tests
 
 on:
@@ -10,6 +13,11 @@ on:
         description: A folder in pipelines/
         required: true
         type: string
+      step:
+        description: The whole pipeline, or one step of it
+        default: pipeline
+        type: choice
+        options: [pipeline, ingest, transform, export]
       full:
         description: Drop saved state and redo everything
         default: false
@@ -23,18 +31,65 @@ concurrency:
   group: ${{ inputs.name }}-dev
   queue: max # wait for the run in progress; without this, a new run cancels one that's waiting
 
+# Only the chosen job runs. A login for one source or destination only goes to the pipeline and step
+# that uses it.
 jobs:
   pipeline:
     name: Pipeline
+    if: inputs.step == 'pipeline'
     uses: ./.github/workflows/run-pipeline.yml
     with:
       name: ${{ inputs.name }}
       env: dev
       full: ${{ inputs.full }}
-    secrets: # a login for one source or destination only goes to the pipeline that uses it
+    secrets:
       GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
       GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
       GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
       HF_TOKEN: ${{ inputs.name == 'hugging_face' && secrets.HF_TOKEN || '' }}
+      SUPABASE_DB_URL: ${{ inputs.name == 'clinicaltrials_gov' && secrets.SUPABASE_DB_URL || '' }}
+
+  ingest:
+    name: Ingest
+    if: inputs.step == 'ingest'
+    uses: ./.github/workflows/run-ingest.yml
+    with:
+      name: ${{ inputs.name }}
+      env: dev
+      full: ${{ inputs.full }}
+    secrets:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      HF_TOKEN: ${{ inputs.name == 'hugging_face' && secrets.HF_TOKEN || '' }}
+
+  transform:
+    name: Transform
+    if: inputs.step == 'transform'
+    uses: ./.github/workflows/run-transform.yml
+    with:
+      name: ${{ inputs.name }}
+      env: dev
+      full: ${{ inputs.full }}
+    secrets:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+
+  export:
+    name: Export
+    if: inputs.step == 'export'
+    uses: ./.github/workflows/run-export.yml
+    with:
+      name: ${{ inputs.name }}
+      env: dev
+      full: ${{ inputs.full }}
+    secrets:
+      GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+      GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
+      GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+      GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
       SUPABASE_DB_URL: ${{ inputs.name == 'clinicaltrials_gov' && secrets.SUPABASE_DB_URL || '' }}

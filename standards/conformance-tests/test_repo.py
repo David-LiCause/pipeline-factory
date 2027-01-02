@@ -9,6 +9,7 @@ import helpers
 import pytest
 import yaml
 
+from shared.run import STEPS
 from shared.settings import ROOT
 
 WORKFLOWS = {
@@ -58,6 +59,23 @@ def test_commands_and_workflows_have_the_same_names():
         name.removesuffix(".yml") for name in WORKFLOWS if not name.startswith("schedule-")
     }
     assert targets - ONLY_COMMANDS == workflows - ONLY_WORKFLOWS
+
+
+def test_integration_tests_can_run_each_step_in_dev():
+    workflow = WORKFLOWS["integration-tests.yml"]
+    choice = workflow["on"]["workflow_dispatch"]["inputs"]["step"]
+    assert (choice["type"], choice["default"]) == ("choice", "pipeline")
+    assert choice["options"] == ["pipeline", *STEPS] == list(workflow["jobs"])
+    for step, job in workflow["jobs"].items():
+        assert job["if"] == f"inputs.step == '{step}'"
+        assert job["uses"] == f"./.github/workflows/run-{step}.yml"
+        assert job["with"]["env"] == "dev"
+        accepted = WORKFLOWS[f"run-{step}.yml"]["on"]["workflow_call"]
+        assert set(job["with"]) == set(accepted["inputs"])
+        assert set(job["secrets"]) == set(accepted["secrets"])
+        for name, secret in accepted["secrets"].items():
+            if secret["required"] == "false":  # a login that only one pipeline uses
+                assert job["secrets"][name].startswith("${{ inputs.name == '")
 
 
 def test_only_the_gate_runs_from_main_on_a_pull_request():

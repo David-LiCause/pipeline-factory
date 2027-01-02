@@ -34,7 +34,8 @@ gate and the schedules have no command, because they only make sense in GitHub.
 
 - **Run it twice** (`twice=1`) if the pipeline is new or its loading changed, to check that nothing is duplicated.
 - **Run them from a laptop or a Claude Code session.** Google Cloud only accepts GitHub logins from `main`, so
-  `integration-tests.yml` can't test a branch.
+  `integration-tests.yml` can't test a branch. It tests merged code in dev: the whole pipeline, or one step with
+  `-f step=ingest`, `transform` or `export`.
 - **One branch at a time per pipeline.** They all share its dev dataset.
 - **All queries share about 30 GiB a day.** If a limit refuses a query, stop and say so. Don't retry or split it up.
 
