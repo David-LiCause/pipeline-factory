@@ -1,5 +1,7 @@
 # Pipeline Factory
 
+Live site: [pipeline-factory.davidlicause.com](https://pipeline-factory.davidlicause.com)
+
 A personal software factory for building scalable data pipelines with [dlt](https://dlthub.com/docs/intro), [dbt](https://docs.getdbt.com/docs/introduction) and [BigQuery](https://cloud.google.com/bigquery/docs/introduction).
 
 A core challenge in moving to a software factory is deciding where human review is needed. This repo takes an opinionated approach, based on these principles:
