@@ -76,7 +76,7 @@ export function Card({
         </span>
         <span className="line-clamp-4 text-detail text-quiet">{description}</span>
         {foot && (
-          <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 font-mono text-[13px] text-quiet">
+          <span className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-label text-quiet">
             {foot}
           </span>
         )}

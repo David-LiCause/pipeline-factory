@@ -17,7 +17,7 @@ interface NavItem {
 
 const overview: NavItem = { id: "overview", name: "Overview", icon: RiHome5Line }
 const lists: NavItem[] = [
-  { id: "workflows", name: "Workflows", icon: pipelineIcon },
+  { id: "pipelines", name: "Pipelines", icon: pipelineIcon },
 ]
 const items = [overview, ...lists]
 const sectionIds = items.map((item) => item.id)
@@ -53,7 +53,7 @@ export function AppLayout() {
   const navigationType = useNavigationType()
   const isMain = pathname === "/"
   const section = useCurrentSection(sectionIds, isMain)
-  // A record's page belongs to its list: /workflows/<id> is under Workflows.
+  // A record's page belongs to its list: /pipelines/<name> is under Pipelines.
   const current = isMain ? section : pathname.split("/")[1]
 
   const topBar = useCurrentInView(current)

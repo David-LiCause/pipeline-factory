@@ -1,10 +1,10 @@
-// Routes. The main page lists everything; each record has its own page, in src/pages/<type>/.
+// Routes. The main page lists everything; each pipeline has its own page.
 
 import { Navigate, Route, Routes } from "react-router"
 
 import { AppLayout } from "@/components/layout/AppLayout"
 import HomePage from "@/pages/home/HomePage"
-import WorkflowsPage from "@/pages/workflows/WorkflowsPage"
+import PipelinesPage from "@/pages/pipelines/PipelinesPage"
 
 export default function App() {
   return (
@@ -12,8 +12,8 @@ export default function App() {
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
         {/* The list is a section of the main page. Breadcrumbs use this path. */}
-        <Route path="workflows" element={<Navigate to="/#workflows" replace />} />
-        <Route path="workflows/:workflowId" element={<WorkflowsPage />} />
+        <Route path="pipelines" element={<Navigate to="/#pipelines" replace />} />
+        <Route path="pipelines/:name" element={<PipelinesPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

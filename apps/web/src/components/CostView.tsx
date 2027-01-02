@@ -9,7 +9,7 @@ import type { CoverageKind } from "@/api/coverage"
 import { inlineMarkdown } from "@/components/Markdown"
 import { useRunControls } from "@/components/RunControls"
 import { ErrorText, Notice, Quiet, Status, WarnText } from "@/components/ui"
-import { dollars, seconds } from "@/lib/format"
+import { capitalized, dollars, seconds } from "@/lib/format"
 import { sectionIntro } from "@/lib/readme"
 import { cx } from "@/lib/utils"
 
@@ -194,8 +194,4 @@ function lastRun({ cost_usd: cost, duration_seconds: time }: CheckRun): string {
 
 function day(date: string): string {
   return new Date(date).toLocaleDateString("en-US", { dateStyle: "medium" })
-}
-
-function capitalized(text: string): string {
-  return text.charAt(0).toUpperCase() + text.slice(1)
 }

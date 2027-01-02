@@ -1,9 +1,9 @@
-// Renders a workflow graph from its Mermaid source (graph.get_graph().draw_mermaid()).
+// Draws a graph from its Mermaid source. Colors that the source sets are kept.
 
 import { useEffect, useId, useRef, useState } from "react"
 
-// Drawn in the app's roles (DESIGN.md): white nodes with grey borders on a white card, and the
-// graph's start and end in the workflow blue. Mermaid needs literal values, not CSS variables.
+// Nodes are white with grey borders, unless they have a `kind-` class, which takes that kind's
+// tint from index.css. The theme variables need literal values, not CSS variables.
 const themeVariables = {
   background: "#ffffff",
   primaryColor: "#ffffff",
@@ -16,27 +16,32 @@ const themeVariables = {
 const themeCSS = `
   .node rect, .node polygon { stroke-width: 1px; }
   .node rect { rx: 8px; ry: 8px; }
-  [id*="__start__"] :is(rect, path), [id*="__end__"] :is(rect, path) { fill: #eaf1fd !important; stroke: #cfdff7 !important; }
-  [id*="__start__"] .nodeLabel, [id*="__end__"] .nodeLabel { color: #163f6b !important; }
   .nodeLabel { font-weight: 500; }
+  .nodeLabel small { font-size: 12px; }
+  .node[class*="kind-"] rect { fill: var(--kind-fill); stroke: var(--kind-rule); }
+  .node[class*="kind-"] .nodeLabel { color: var(--kind-text); }
+  .node[class*="kind-"] .nodeLabel small { color: var(--kind-quiet); }
 `
 
-const MIN_SCALE = 0.8 // 14px labels stay above 11px
+const MIN_SCALE = 0.85 // 14px labels stay near 12px
 
-export function MermaidGraph({ source }: { source: string }) {
+/** `label` names the graph for screen readers. */
+export function MermaidGraph({ source, label = "Graph" }: { source: string; label?: string }) {
   const id = `mermaid-${useId().replace(/[^a-zA-Z0-9]/g, "")}`
   const [svg, setSvg] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [cutOff, setCutOff] = useState(false)
   const frame = useRef<HTMLDivElement>(null)
 
-  // A wide graph shrinks to fit only while its labels stay readable; past that it scrolls, from
-  // its middle, where the start node is.
+  // A wide graph shrinks to fit only while its labels stay readable. Past that it scrolls sideways.
   useEffect(() => {
     const el = frame.current
     const drawing = el?.querySelector("svg")
     if (!el || !drawing) return
     drawing.style.minWidth = `${drawing.viewBox.baseVal.width * MIN_SCALE}px`
-    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2
+    const resized = new ResizeObserver(() => setCutOff(el.scrollWidth > el.clientWidth))
+    resized.observe(el)
+    return () => resized.disconnect()
   }, [svg])
 
   useEffect(() => {
@@ -51,9 +56,11 @@ export function MermaidGraph({ source }: { source: string }) {
           theme: "base",
           themeVariables,
           themeCSS,
+          flowchart: { wrappingWidth: 320 }, // a table's name can't wrap, so leave room for a long one
         })
-        // LangGraph adds its own node colours (classDef lines); drop them so the theme applies.
-        const result = await mermaid.render(id, source.replace(/^\s*classDef .*$/gm, ""))
+        // Mermaid measures the labels, so the font has to be there first.
+        await document.fonts.load('500 14px "Inter"')
+        const result = await mermaid.render(id, source)
         if (!cancelled) {
           setSvg(result.svg)
           setError(null)
@@ -70,14 +77,17 @@ export function MermaidGraph({ source }: { source: string }) {
   if (error) return <p role="alert" className="text-detail text-fail">Couldn't draw the graph: {error}</p>
   if (!svg) return <p className="text-detail text-quiet">Drawing the graph…</p>
   return (
-    <div
-      ref={frame}
-      role="group"
-      aria-label="Workflow graph"
-      tabIndex={0}
-      className="overflow-x-auto rounded-control [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto"
-      // Mermaid output, rendered with securityLevel "strict" from the API's own graph source.
-      dangerouslySetInnerHTML={{ __html: svg }}
-    />
+    <>
+      {cutOff && <p className="mb-3 text-label text-quiet">Scroll sideways to see the whole graph.</p>}
+      <div
+        ref={frame}
+        role="group"
+        aria-label={label}
+        tabIndex={0}
+        className="overflow-x-auto rounded-control [&_svg]:mx-auto [&_svg]:block [&_svg]:h-auto"
+        // Mermaid's own output, with securityLevel "strict".
+        dangerouslySetInnerHTML={{ __html: svg }}
+      />
+    </>
   )
 }

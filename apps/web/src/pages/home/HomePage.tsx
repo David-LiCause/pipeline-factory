@@ -1,11 +1,11 @@
-// The main page, at /: the overview, then the workflows. Each part is an
-// anchor (/#workflows), which the sidebar links to. One record's page has its own route.
+// The main page, at /: the overview, then the pipelines. Each part is an
+// anchor (/#pipelines), which the sidebar links to. One pipeline's page has its own route.
 
 import type { CSSProperties } from "react"
 
-import { useWorkflows } from "@/api/workflows"
+import { usePipelines } from "@/api/pipelines"
 import { inlineMarkdown } from "@/components/Markdown"
-import { WorkflowIndex } from "@/pages/workflows/WorkflowsPage"
+import { PipelineIndex } from "@/pages/pipelines/PipelinesPage"
 
 import { FactoryGraphic } from "./FactoryGraphic"
 import { anchor } from "./IndexSection"
@@ -14,11 +14,11 @@ import { useAnchorScroll } from "./useAnchorScroll"
 
 export default function HomePage() {
   // The list loads after the page opens and makes it longer, so the scroll waits for it.
-  useAnchorScroll(!useWorkflows().isPending)
+  useAnchorScroll(!usePipelines().isPending)
   return (
     <>
       <Overview />
-      <WorkflowIndex />
+      <PipelineIndex />
     </>
   )
 }

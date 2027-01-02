@@ -3,10 +3,11 @@
 // `inlineMarkdown` is for one-line descriptions.
 
 import { Fragment, type ReactNode } from "react"
-import ReactMarkdown, { type Components } from "react-markdown"
+import ReactMarkdown, { defaultUrlTransform, type Components } from "react-markdown"
 import remarkGfm from "remark-gfm"
 
 import { MermaidGraph } from "@/components/MermaidGraph"
+import { resolveUrl } from "@/lib/github"
 
 type MdNode = { type: string; value?: string; children?: MdNode[] }
 
@@ -29,16 +30,12 @@ const components: Components = {
   h3: ({ node: _, ...props }) => <h3 className="mt-6 mb-1.5 text-name font-medium first:mt-0" {...props} />,
   strong: ({ node: _, ...props }) => <strong className="font-medium" {...props} />,
   h4: ({ node: _, ...props }) => <h4 className="mt-4 mb-1 font-medium first:mt-0" {...props} />,
-  p: ({ node: _, ...props }) => <p className="my-2.5 max-w-[70ch]" {...props} />,
+  p: ({ node: _, ...props }) => <p className="my-2.5 max-w-[70ch] first:mt-0 last:mb-0" {...props} />,
   ul: ({ node: _, ...props }) => <ul className="my-2.5 max-w-[70ch] list-disc space-y-1 pl-5" {...props} />,
   ol: ({ node: _, ...props }) => <ol className="my-2.5 max-w-[70ch] list-decimal space-y-1 pl-5" {...props} />,
-  // Relative links point at files in the repo, which the app doesn't serve: show them as text.
-  a: ({ node: _, href, ...props }) =>
-    href && /^https?:\/\//.test(href) ? (
-      <a href={href} target="_blank" rel="noreferrer" className="text-ink underline decoration-rule-strong hover:decoration-ink" {...props} />
-    ) : (
-      <span className="font-medium" {...props} />
-    ),
+  a: ({ node: _, ...props }) => (
+    <a target="_blank" rel="noreferrer" className="text-ink underline decoration-rule-strong hover:decoration-ink" {...props} />
+  ),
   code: ({ node: _, ...props }) => (
     <code className="rounded-sm bg-surface px-1 py-px font-mono text-[0.85em] [overflow-wrap:anywhere]" {...props} />
   ),
@@ -80,10 +77,16 @@ const components: Components = {
   hr: ({ node: _, ...props }) => <hr className="my-6 border-rule" {...props} />,
 }
 
-export function Markdown({ children }: { children: string }) {
+/** `file` is the Markdown file's path in the repo. Its relative links open on GitHub, because the app
+ *  doesn't serve the repo's files. */
+export function Markdown({ file, children }: { file: string; children: string }) {
   return (
     <div className="min-w-0 text-detail text-ink">
-      <ReactMarkdown remarkPlugins={[remarkGfm, remarkDropComments]} components={components}>
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm, remarkDropComments]}
+        components={components}
+        urlTransform={(url, key) => defaultUrlTransform(resolveUrl(url, file, { image: key === "src" }))}
+      >
         {children}
       </ReactMarkdown>
     </div>

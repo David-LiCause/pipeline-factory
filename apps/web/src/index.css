@@ -84,7 +84,8 @@
   --text-label--line-height: 16px;
 }
 
-/* The tint of whatever type an element is about: set data-kind, then use bg-kind-fill and so on. */
+/* The tint of whatever type an element is about: set data-kind, then use bg-kind-fill and so on.
+   Nodes in a graph use a class instead, such as kind-ingest, because Mermaid can only set classes. */
 @theme inline {
   --color-kind-fill: var(--kind-fill);
   --color-kind-rule: var(--kind-rule);
@@ -96,6 +97,7 @@
 @layer base {
   /* The review scope graphic colours by who does the work instead: AI in the ingest blue, people in green. */
   [data-kind="ingest"],
+  .kind-ingest,
   [data-scope="ai"] {
     --kind-fill: #eaf1fd;
     --kind-rule: #cfdff7;
@@ -103,19 +105,29 @@
     --kind-quiet: #4a6a8f;
     --kind-mark: var(--color-ingest-mark);
   }
-  [data-kind="transform"] {
+  [data-kind="transform"],
+  .kind-transform {
     --kind-fill: #fcebe1;
     --kind-rule: #f2d2bf;
     --kind-text: #5d2a1a;
     --kind-quiet: #8a5a48;
     --kind-mark: var(--color-transform-mark);
   }
-  [data-kind="export"] {
+  [data-kind="export"],
+  .kind-export {
     --kind-fill: #f0ecfb;
     --kind-rule: #dad1f3;
     --kind-text: #40307a;
     --kind-quiet: #6a5c99;
     --kind-mark: var(--color-export-mark);
+  }
+  /* Where a pipeline's data comes from and goes to, in the data flow graph. Not steps, so neutral. */
+  .kind-source,
+  .kind-destination {
+    --kind-fill: var(--color-surface);
+    --kind-rule: var(--color-gray-300);
+    --kind-text: var(--color-ink);
+    --kind-quiet: var(--color-quiet);
   }
   [data-scope="human"] {
     --kind-fill: #e6f4e9;

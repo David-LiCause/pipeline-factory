@@ -240,7 +240,7 @@ Flat. Borders and small changes in background separate things. Cards have no sha
 - **Buttons:** the main action is ink with white text. Others are white with a thin border. One main button per view.
 - **Sidebar item:** the current item has a surface background and ink text, with no color.
 - **Charts:** the page's type mark color first, then ink, then grey. Light gridlines, and direct labels instead of a legend where they fit.
-- **Workflow graph:** in its own tab, on a white card. White nodes with thin grey borders. The start and end nodes use the ingest blue.
+- **Data flow graph:** in its own tab, on a white card. It reads from left to right, and tables of the same step start in the same column. Each node has the name of its step above its own name, and its step's tint. Sources and destinations are grey. When the graph is too wide, it scrolls sideways before its labels get too small to read, and a line above it says so. The same content is below it as text.
 - **Focus:** every interactive element shows a clear ink focus ring.
 
 ## Overview graphic

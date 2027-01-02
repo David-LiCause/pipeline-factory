@@ -1,4 +1,17 @@
-// Reads a README: what its page shows, and which tabs apply to it.
+// Reads a README: what its page shows.
+
+const NOTE = /^\*\*(Proposed by AI, not approved yet)\.\*\*([^]*?)(?:\n\s*\n|$)/
+
+/** The README without its title, which the page already shows, and without the note under the title
+ *  that says the owner hasn't approved it, which the page shows as a notice. */
+export function splitReadme(readme: string): { note: { title: string; text: string } | null; body: string } {
+  const text = readme.trim().replace(/^# .*\n*/, "")
+  const note = NOTE.exec(text)
+  if (!note) return { note: null, body: text }
+  return { note: { title: note[1], text: note[2].trim() }, body: text.slice(note[0].length).trim() }
+}
+
+// The rest reads the headings of Workflow Factory's READMEs, for the results tabs that aren't shown yet.
 
 interface ReadmeSection {
   heading: string // without its `## `; "" for what comes before the first one
@@ -19,31 +32,6 @@ function sections(readme: string): ReadmeSection[] {
     result[result.length - 1].lines.push(line)
   }
   return result.map(({ heading, lines }) => ({ heading, body: lines.join("\n").trim() }))
-}
-
-const MERMAID = /^```mermaid\n([\s\S]*?)^```[^\S\n]*$/m
-
-/** The README without what the page shows elsewhere: its title and Description, at the top of the
- *  page, and its graph, in the Graph tab. */
-export function readmeBody(readme: string): string {
-  return sections(readme)
-    .filter((s) => s.heading !== "Description")
-    .map((s) => (s.heading ? `## ${s.heading}\n\n${s.body}` : s.body))
-    .join("\n\n")
-    .replace(MERMAID, "")
-    .trim()
-}
-
-/** The Mermaid source of the README's graph, or "" if it has none. */
-export function readmeGraph(readme: string): string {
-  return MERMAID.exec(readme)?.[1] ?? ""
-}
-
-/** Whether the README has this section and doesn't mark it `**Not applicable:**`, as the standards
- *  ask for. A check that is disabled, or hasn't run yet, still applies. */
-export function applies(readme: string, heading: string): boolean {
-  const section = sections(readme).find((s) => s.heading === heading)
-  return !!section && !section.body.startsWith("**Not applicable:**")
 }
 
 /** The first two sentences of a section's opening paragraph, as Markdown on one line, or "" if it
