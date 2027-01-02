@@ -1,8 +1,7 @@
 # Export
 
 Sends finished `mrt__` tables somewhere else, with dlt. Only some pipelines have one. Start with `--add export`.
-[`hugging_face`](../../pipelines/hugging_face/export/pipeline.py) is the example to copy from for a CSV file,
-and [`clinicaltrials_gov`](../../pipelines/clinicaltrials_gov/export/pipeline.py) for Supabase.
+[`clinicaltrials_gov`](../../pipelines/clinicaltrials_gov/export/pipeline.py) is the example to copy from for Supabase.
 
 - **Same shape as ingest:** `run(run)` in `export/__init__.py`, and `NAME` in `export/pipeline.py`.
 - **Only read `mrt__` tables,** with `marts.read_mart()`. It refuses a query over 1 GiB.

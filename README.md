@@ -19,7 +19,6 @@ shared code, standards and READMEs wait for my approval.
 | Pipeline | What it has | Status |
 | --- | --- | --- |
 | [`cms_medicare_ncd`](pipelines/cms_medicare_ncd/README.md) | What Medicare covers nationally | README waiting for my answers. Not in prd yet |
-| [`hugging_face`](pipelines/hugging_face/README.md) | Popular AI models, datasets and Spaces | README waiting for my answers. Not in prd yet |
 | [`clinicaltrials_gov`](pipelines/clinicaltrials_gov/README.md) | Sepsis trials | README waiting for my answers. Not in prd yet |
 
 ## How a pipeline gets built

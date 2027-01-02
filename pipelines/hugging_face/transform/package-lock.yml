@@ -1,7 +1,0 @@
-packages:
-  - local: ../../../shared/transform
-    name: shared
-  - name: dbt_utils
-    package: dbt-labs/dbt_utils
-    version: 1.4.2
-sha1_hash: c9b99baac2159b7948c48a515f8690ca43acaf31
