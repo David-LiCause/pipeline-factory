@@ -21,7 +21,7 @@ make app                   # then open http://localhost:5173. Ctrl+C stops it
 | Folder | What's in it |
 | --- | --- |
 | `web/` | The frontend: React, TypeScript, Vite and Tailwind. Pages are in `src/pages/`, and colors and motion in `src/index.css` |
-| `api/` | The backend: FastAPI. It finds the pipelines and reads their READMEs with `shared/readme.py` |
+| `api/` | The backend: FastAPI. It finds the pipelines and reads their READMEs with `shared/readme.py`. `vercel_app.py` starts it on Vercel |
 | `supabase/` | The database tables for run costs and test coverage. Nothing writes to them or reads them yet |
 
 [`DESIGN.md`](../DESIGN.md) says how the app looks, and [`PRODUCT.md`](../PRODUCT.md) who it's for.
@@ -36,9 +36,36 @@ npm --prefix apps/web run build                        # types and build. Not pa
 uv run pytest apps/api/tests                           # the API. Part of make unit-tests
 ```
 
+## Hosting
+
+Vercel hosts the app as one site, set up in [`vercel.json`](../vercel.json):
+
+- **`web`:** the built frontend. A path that isn't a file opens `index.html`, so links to a page work.
+- **`api`:** everything under `/api`, run from source. Its install has only the `app` packages in `pyproject.toml`, without
+  dlt or dbt. `excludeFiles` leaves out what the API doesn't read.
+
+If the API starts to read another file or folder, check that `excludeFiles` doesn't leave it out.
+`api/tests/test_vercel_app.py` compares the API with only those files to the one with the full repo.
+
+The site is read-only and needs no secrets. Each merge to `main` updates it, and each pull request gets its own preview.
+
+### Set it up once
+
+Only the owner does this, once `vercel.json` is on `main`.
+
+1. **Create the project:** open [vercel.com/new](https://vercel.com/new) and import this repo. If it isn't listed, click
+   **Adjust GitHub App Permissions** and add it.
+2. **Check two settings:** **Framework Preset** is **Services**, and **Root Directory** is the repo's root (`./`). Leave the
+   rest as it is, and add no environment variables.
+3. **Click Deploy.** The first deployment goes live at a `vercel.app` address.
+4. **Check the site** at that address: open a pipeline, then reload its page. `/api/nope` should say "Not Found".
+5. **Add the domain:** in the project, open **Settings > Domains**, click **Add Existing** and enter
+   `pipeline-factory.davidlicause.com`. If Vercel shows a DNS record, add it where the domain's DNS is managed.
+6. **Leave Settings > Deployment Protection** on **Standard Protection.** The domain is public, and previews need a Vercel
+   login.
+
 ## Not built yet
 
-- **Hosting:** the app only runs on your own machine.
 - **Saved metrics:** the tables exist, but runs don't save their cost or test coverage to them.
 - **Cost metrics and Test coverage tabs:** some of their code is in `web/src/components/`, copied from the Workflow Factory
   repo. No page uses it yet.
