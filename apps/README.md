@@ -7,7 +7,7 @@ Everything comes from the files in this repo, so the app needs no login and no `
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
+You need [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) 22 or newer.
 
 ```sh
 npm --prefix apps/web ci   # the first time, and when the packages change
@@ -32,9 +32,12 @@ The main page repeats parts of the root [`README.md`](../README.md) and
 ## Check it
 
 ```sh
-npm --prefix apps/web run build                        # types and build. Not part of make unit-tests yet
-uv run pytest apps/api/tests                           # the API. Part of make unit-tests
+make web-checks                # the frontend: a clean install, types and build
+uv run pytest apps/api/tests   # the API
 ```
+
+Both are part of `make unit-tests`, and of the checks on each pull request. `make web-checks` installs the packages again,
+so stop `make app` first.
 
 ## Hosting
 
@@ -63,6 +66,9 @@ Only the owner does this, once `vercel.json` is on `main`.
    `pipeline-factory.davidlicause.com`. If Vercel shows a DNS record, add it where the domain's DNS is managed.
 6. **Leave Settings > Deployment Protection** on **Standard Protection.** The domain is public, and previews need a Vercel
    login.
+7. **Require the new check,** once the pull request that adds it is merged: in the repo on GitHub, open **Settings > Rules >
+   Rulesets > main**. Under **Require status checks to pass**, click **Add checks**, pick `Checks / Web app` from GitHub
+   Actions and save. A pull request opened before then has to merge `main` in first.
 
 ## Not built yet
 
