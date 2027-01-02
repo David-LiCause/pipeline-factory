@@ -11,7 +11,7 @@ class PipelineSummary(BaseModel):
     name: str  # its folder, such as "cms_medicare_ncd"
     purpose: str  # plain text, on one line
     status: Literal["building", "built"]
-    approved: bool  # False if the README says "Proposed by AI, not approved yet"
+    approved: bool  # False with a "Proposed by AI" note or open questions in the README
     steps_built: list[Step]  # in order
 
 

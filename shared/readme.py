@@ -23,7 +23,7 @@ MARK = re.compile(r" ?\(([A-Z]\d+)\)$")  # "(T1)" at the end of a line that depe
 @dataclass
 class Readme:
     status: str = ""
-    approved: bool = False  # by the owner. Until then, a note under the title says so
+    approved: bool = False  # by the owner: no note from AI under the title, and no open questions
     sections: dict[str, list[str]] = field(default_factory=dict)
     # For each section, the fields of each entry, such as entries["Data ingest"]["src__a"]["Grain"]
     entries: dict[str, dict[str, dict[str, str]]] = field(default_factory=dict)
@@ -93,7 +93,9 @@ def parse_readme(text: str, name: str) -> Readme:
             current.append(line)
 
     written = [line for line in preamble if line]
-    readme.approved = not any(line.startswith(PROPOSED) for line in written)
+    proposed = any(line.startswith(PROPOSED) for line in written)
+    undecided = any(line.startswith("- ") for line in readme.sections.get("Open questions", []))
+    readme.approved = not proposed and not undecided
     if not written or written[0] != f"# {name}":
         problem(f'The title should be "# {name}"')
     elif written[1:] and not (written[1].startswith(PROPOSED) and questions):

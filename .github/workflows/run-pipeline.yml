@@ -43,6 +43,8 @@ on:
         required: true
       GCP_LOGIN_PROVIDER:
         required: true
+      METRICS_WRITE_DATABASE_URL: # only in the `metrics` environment, but each caller still has to name it
+        required: true
       HF_TOKEN:
         required: false
       SUPABASE_DB_URL:
@@ -71,6 +73,7 @@ jobs:
       GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
       GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      METRICS_WRITE_DATABASE_URL: ${{ secrets.METRICS_WRITE_DATABASE_URL }}
       HF_TOKEN: ${{ secrets.HF_TOKEN }}
 
   transform:
@@ -86,6 +89,7 @@ jobs:
       GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
       GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      METRICS_WRITE_DATABASE_URL: ${{ secrets.METRICS_WRITE_DATABASE_URL }}
 
   export:
     name: Export
@@ -101,4 +105,5 @@ jobs:
       GCP_BUCKET: ${{ secrets.GCP_BUCKET }}
       GCP_SERVICE_ACCOUNT: ${{ secrets.GCP_SERVICE_ACCOUNT }}
       GCP_LOGIN_PROVIDER: ${{ secrets.GCP_LOGIN_PROVIDER }}
+      METRICS_WRITE_DATABASE_URL: ${{ secrets.METRICS_WRITE_DATABASE_URL }}
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}

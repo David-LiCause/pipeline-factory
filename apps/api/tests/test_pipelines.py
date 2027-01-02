@@ -50,7 +50,7 @@ def test_each_pipeline_matches_its_folder(name):
     text = (ROOT / "pipelines" / name / "README.md").read_text()
     readme = parse_readme(text, name)
     assert detail["status"] == readme.status
-    assert detail["approved"] == (PROPOSED not in text)
+    assert detail["approved"] == (PROPOSED not in text and "## Open questions" not in text)
     assert detail["purpose"].split() == readme.intent("Purpose").split() != []
     assert detail["schedule"].split() == readme.intent("Schedule").split() != []
     assert detail["steps_built"] == [step for step in STEPS if has_step(name, step)]
@@ -90,6 +90,20 @@ def test_the_note_from_ai_means_it_is_not_approved(demo):
     note = f"# demo\n\n{PROPOSED} Nobody has been asked."
     (demo / "README.md").write_text(DEMO.replace("# demo", note))
     assert client.get("/api/pipelines/demo").json()["approved"] is False
+
+
+@pytest.mark.parametrize(
+    ("section", "approved"),
+    [
+        ("- **T1. Which ones?**\n  - **Found:** two\n  - **Suggested:** both", False),
+        ("- Which ones?", False),  # a draft that doesn't follow the format yet
+        ("None.", True),
+    ],
+)
+def test_open_questions_mean_it_is_not_approved(demo, section, approved):
+    (demo / "README.md").write_text(f"{DEMO}\n## Open questions\n\nA sentence.\n\n{section}\n")
+    assert client.get("/api/pipelines").json()[0]["approved"] is approved
+    assert client.get("/api/pipelines/demo").json()["approved"] is approved
 
 
 def test_a_readme_in_the_wrong_format_still_shows(demo):

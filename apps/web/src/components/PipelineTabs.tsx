@@ -40,11 +40,16 @@ function ReadmeView({ pipeline }: { pipeline: PipelineDetail }) {
   const file = `pipelines/${pipeline.name}/README.md`
   return (
     <div className="pt-6">
-      {note && (
+      {(note || !pipeline.approved) && (
         <div className="mb-8 max-w-[75ch]">
-          <Callout title={note.title}>
-            <Markdown file={file}>{note.text}</Markdown>
-          </Callout>
+          {note ? (
+            <Callout title={note.title}>
+              <Markdown file={file}>{note.text}</Markdown>
+            </Callout>
+          ) : (
+            // Without the note, only open questions mean that it isn't approved.
+            <Callout title="Not approved yet">The owner still has to answer the open questions at the end.</Callout>
+          )}
         </div>
       )}
       {body ? <Markdown file={file}>{body}</Markdown> : <Quiet>The README is empty.</Quiet>}
