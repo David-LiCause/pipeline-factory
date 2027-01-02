@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 
 // Nodes are white with grey borders, unless they have a `kind-` class, which takes that kind's
-// tint from index.css. The theme variables need literal values, not CSS variables.
+// tint. Both are styled in index.css. The theme variables need literal values, not CSS variables.
 const themeVariables = {
   background: "#ffffff",
   primaryColor: "#ffffff",
@@ -13,15 +13,6 @@ const themeVariables = {
   fontFamily: '"Inter", system-ui, sans-serif',
   fontSize: "14px",
 }
-const themeCSS = `
-  .node rect, .node polygon { stroke-width: 1px; }
-  .node rect { rx: 8px; ry: 8px; }
-  .nodeLabel { font-weight: 500; }
-  .nodeLabel small { font-size: 12px; }
-  .node[class*="kind-"] rect { fill: var(--kind-fill); stroke: var(--kind-rule); }
-  .node[class*="kind-"] .nodeLabel { color: var(--kind-text); }
-  .node[class*="kind-"] .nodeLabel small { color: var(--kind-quiet); }
-`
 
 const MIN_SCALE = 0.85 // 14px labels stay near 12px
 
@@ -55,7 +46,6 @@ export function MermaidGraph({ source, label = "Graph" }: { source: string; labe
           securityLevel: "strict",
           theme: "base",
           themeVariables,
-          themeCSS,
           flowchart: { wrappingWidth: 320 }, // a table's name can't wrap, so leave room for a long one
         })
         // Mermaid measures the labels, so the font has to be there first.

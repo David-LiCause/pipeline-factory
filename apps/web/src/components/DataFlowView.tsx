@@ -65,7 +65,7 @@ function toMermaid(graph: Graph): string {
   const arrow = (from: string, to: string) => `${"-".repeat(Math.max(1, column[to] - column[from]) + 1)}>`
   return [
     "flowchart LR",
-    ...graph.nodes.map((n) => `${ids.get(n.id)}["<small>${kindNames[n.kind]}</small><br/>${escapeLabel(n.label)}"]`),
+    ...graph.nodes.map((n) => `${ids.get(n.id)}["${kindNames[n.kind]}<br/>${escapeLabel(n.label)}"]`),
     ...graph.nodes.map((n) => `class ${ids.get(n.id)} kind-${n.kind}`),
     ...graph.edges.map((e) => `${ids.get(e.source)} ${arrow(e.source, e.target)} ${ids.get(e.target)}`),
   ].join("\n")

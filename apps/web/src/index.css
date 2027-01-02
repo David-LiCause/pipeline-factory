@@ -142,6 +142,26 @@
     --kind-quiet: #48704f;
     --kind-mark: #3f8a57;
   }
+  /* Mermaid's graphs. Each label is SVG text, with a tspan for each line: in a `kind-` node, the first
+     is the kind's name. */
+  .mermaid .node rect {
+    rx: 8px;
+    ry: 8px;
+  }
+  .mermaid .node text {
+    font-weight: 500;
+  }
+  .mermaid .node[class*="kind-"] rect {
+    fill: var(--kind-fill);
+    stroke: var(--kind-rule);
+  }
+  .mermaid .node[class*="kind-"] text {
+    fill: var(--kind-text);
+  }
+  .mermaid .node[class*="kind-"] tspan:first-child {
+    font-size: 12px;
+    fill: var(--kind-quiet);
+  }
   html {
     color-scheme: light;
   }
