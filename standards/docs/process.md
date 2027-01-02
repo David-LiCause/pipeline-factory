@@ -124,7 +124,7 @@ one open pull request or a `blocked` ticket. The other skills in the table never
 ## Automation
 
 `build-next-issue` builds one ticket at a time, and can run on a schedule. `build-next-project` builds all the tickets that
-are ready for one pipeline, and only the owner starts it.
+are ready for one pipeline, by running `build-next-issue` in a new subtask for each, and only the owner starts it.
 
 **A ticket is ready if all of these are true.** `next_ticket.py`, next to `build-next-issue`, checks them, so change both
 together.
