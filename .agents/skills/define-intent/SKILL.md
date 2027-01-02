@@ -1,6 +1,6 @@
 ---
 name: define-intent
-description: Start a new pipeline, or change what an existing one is for. Interviews the owner on the purpose, business questions and source, then opens a pull request with the README and creates the first tickets. Use when the owner has an idea for a pipeline, a new source, or a new purpose for one.
+description: Start a new pipeline, or change what an existing one is for. Interviews the owner on the purpose, business questions and source, then opens a pull request with the README and creates the ingest and profile tickets. Use when the owner has an idea for a pipeline, a new source, or a new purpose for one.
 ---
 
 # Define intent
@@ -56,4 +56,5 @@ data. Show the owner the whole README and wait for a clear yes. Silence, or an a
 1. Open the pull request.
 2. Show the owner the tickets that `process.md` lists for this skill, and wait for a yes before you create them.
 
-End with what the owner does next: merge the pull request, and do the access ticket if there is one.
+End with what the owner does next: merge the pull request. If the source needs a login, tell them how to
+[set it up](../../../standards/docs/process.md#logins) first, because building can start once it's merged.

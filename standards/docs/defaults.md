@@ -16,6 +16,6 @@ These apply to every pipeline. A README only mentions one when the pipeline does
 | **Dev run before merging** | Required when a change touches a pipeline's ingest, transform or export, or `shared/`. Run twice if the loading logic changed |
 | **Materialization** | `stg` and `int` are views, `mrt` are tables. Incremental only when rebuilding is too slow or costly |
 
-- **Ask about history for every pipeline before its first prd run,** because history that wasn't kept can't be rebuilt.
+- **Ask about history in every pipeline's interviews,** because history that wasn't kept can't be rebuilt.
 - **Why type changes fail:** with dlt's own default, text arriving in a number column goes to a new `<column>__v_text`
   column, and the original is left empty with no error.

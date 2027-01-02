@@ -44,7 +44,8 @@ together as one list.
 
 1. Run `make conformance-tests`, push, and remove the `waiting-for-owner` label.
 2. Create the tickets that `process.md` lists for this skill. Link to the README's sections, don't repeat their rules.
-3. End with what the owner does next: merge the pull request.
+3. End with what the owner does next: merge the pull request. **If an ingest rule changed,** label the transform ticket
+   `blocked`, and tell them to run `build-ingest` after that, merge it, and then remove the label.
 
 Keep a note of any question the owner found pointless, or that should have been asked earlier. Suggest a change to
 `profile-data` or `define-intent` if it would happen again.

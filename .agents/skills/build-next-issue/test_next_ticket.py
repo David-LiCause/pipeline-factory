@@ -60,7 +60,7 @@ def pull(number, closes=None, skill="build-ingest", pipeline="demo", **changes):
     return nt.PullRequest(**given | changes)
 
 
-def state(*things, readmes=None, branches=None, schedules=()):
+def state(*things, readmes=None, branches=None):
     return nt.State(
         owner="owner",
         now=NOW,
@@ -68,7 +68,6 @@ def state(*things, readmes=None, branches=None, schedules=()):
         pulls=[p for p in things if isinstance(p, nt.PullRequest)],
         branches=branches or {},
         readmes={"demo": README, "other": README} if readmes is None else readmes,
-        schedules=list(schedules),
     )
 
 
@@ -227,9 +226,38 @@ def test_another_pipelines_claim_does_not_matter():
     assert reasons(state(ticket(), branches=branches)) == []
 
 
-def test_a_claim_ends_when_its_pull_request_opens():
-    opened = pull(30, 9, skill="profile-data")
-    assert reasons(state(ticket(), opened, branches={opened.branch: ago(hours=1)})) == []
+@pytest.mark.parametrize(
+    ("skill", "open_skill", "waits"),
+    [
+        ("profile-data", "build-ingest", False),
+        ("build-export", "build-transform", False),
+        # Only in that order, and only within a part.
+        ("build-ingest", "profile-data", True),
+        ("build-transform", "build-ingest", True),
+        ("build-ingest", "build-ingest", True),
+    ],
+)
+def test_an_open_pull_request_keeps_its_pipeline_busy(skill, open_skill, waits):
+    found = state(ticket(skill=skill), pull(30, 9, open_skill))
+    assert reasons(found) == (["demo is busy: #30 is open"] if waits else [])
+
+
+def test_work_without_a_ticket_keeps_its_pipeline_busy():
+    branch = "claude/demo-build-ingest"
+    assert reasons(state(ticket(), branches={branch: ago(hours=1)})) == [f"demo is busy: {branch}"]
+    assert reasons(state(ticket(), pull(30, branch=branch))) == ["demo is busy: #30 is open"]
+
+
+def test_a_rerun_and_a_new_ticket_never_share_a_pipeline():
+    ingest = pull(30, 9, comments=[nt.Comment(ago(hours=1), "Rename it")])
+    profile = ticket(skill="profile-data")
+    found = state(profile, ingest)
+    assert reasons(found) == ["demo is busy: #30 has changes to make first"]
+    assert nt.next_part(found, "demo")["changes_requested"] == {30: ["Rename it"]}
+
+    # Once the ticket is claimed, the changes wait for its pull request.
+    found = state(profile, ingest, branches={"claude/issue-21-demo-profile-data": ago(hours=1)})
+    assert nt.next_issue(found)["changes_requested"] == {}
 
 
 def test_an_old_claim_is_carried_on():
@@ -269,27 +297,12 @@ def test_a_ticket_with_a_pull_request_is_not_built_again():
     assert reasons(state(ticket(), pull(30, 21))) == ["it already has #30"]
 
 
-def test_a_ticket_that_was_turned_down_waits_for_the_owner_to_say_why():
-    closed = pull(30, 21, open=False)
-    found = state(ticket(), closed)
+def test_a_ticket_that_was_turned_down_is_not_built_again():
+    found = state(ticket(), pull(30, 21, open=False))
     assert reasons(found) == ["the owner closed #30 without merging it"]
-    assert nt.next_issue(found)["ask_why"] == {21: 30}
-
-    # Once asked, and the label is off again, it's built on a new branch.
-    found = nt.next_issue(state(ticket(asked_about={30}), closed))
-    assert found["ask_why"] == {}
-    assert found["next"]["branch"] == "claude/issue-21-demo-build-ingest-2"
 
 
 # The owner's time
-
-
-def test_new_work_waits_while_three_pull_requests_are_open():
-    pulls = [pull(n, n + 10, pipeline="other") for n in (30, 31, 32)]
-    assert reasons(state(ticket(), *pulls[:2])) == []
-    assert reasons(state(ticket(), *pulls)) == ["3 pull requests are waiting for the owner"]
-    # The owner starts build-next-project, so there the limit doesn't apply.
-    assert nt.next_part(state(ticket(), *pulls), "demo")["next"]["ticket"] == 21
 
 
 def comment(text, *, thread=None, **time):
@@ -321,32 +334,6 @@ def test_the_interview_answers_comments_on_its_own_pull_request():
         30, 9, "profile-data", labels={"waiting-for-owner"}, comments=[comment("T1: yes", hours=1)]
     )
     assert nt.next_issue(state(ticket(), waiting))["changes_requested"] == {}
-
-
-# Schedules
-
-
-def test_schedules_that_stopped_or_failed():
-    schedules = [
-        nt.Schedule("a", "disabled_inactivity", "success", 1),
-        nt.Schedule("b", "active", "failure", 2),
-        nt.Schedule("c", "active", "success", 3),
-        nt.Schedule("d", "disabled_manually", "failure", 4),  # the owner's choice
-        nt.Schedule("e", "active"),
-    ]
-    human = ticket(40, title="[Human] Look into the failed b run", labels={"human-task"})
-    assert nt.next_issue(state(human, schedules=schedules))["schedule_problems"] == [
-        {
-            "title": "[Human] Turn the a schedule back on",
-            "fix": "gh workflow enable schedule-a.yml",
-            "ticket": None,
-        },
-        {
-            "title": "[Human] Look into the failed b run",
-            "fix": "gh run view 2 --log-failed",
-            "ticket": 40,
-        },
-    ]
 
 
 # Which part build-next-project runs
@@ -392,12 +379,6 @@ def test_part_1_stops_if_its_first_skill_fails():
     assert "#12: #15 isn't ready" in found["waiting_for"]
 
 
-def test_it_waits_for_an_access_ticket():
-    access = ticket(9, title="[Human] Access to demo", labels={"human-task"})
-    found = part(access, ticket(11, needs="#10 merged, #9 closed"), MERGED_INTENT)
-    assert found["waiting_for"] == ["#11: #9 isn't closed"]
-
-
 def test_it_stops_for_the_interview():
     found = part(*PART_1, MERGED_INTENT, pull(15, 11), RULES)
     assert found["next"] is None
@@ -408,15 +389,6 @@ def test_rules_merged_but_ingest_not():
     found = part(*PART_1[:1], *PART_2, pull(15, 11), MERGED_RULES)
     assert (found["part"], found["next"]) == (None, None)
     assert "#17: #11 isn't closed" in found["waiting_for"]
-
-
-def test_an_ingest_rule_that_changed_is_built_first_and_alone():
-    again = ticket(19, needs="#16 merged")
-    transform = ticket(17, "build-transform", needs="#16 merged, #19 closed")
-    found = part(again, transform, PART_2[1], MERGED_RULES)
-    assert (found["part"], found["next"]["ticket"], found["then"]) == (1, 19, [])
-    found = part(again, transform, PART_2[1], MERGED_RULES, pull(20, 19))
-    assert found["next"] is None
 
 
 def test_part_2_builds_the_export_on_the_transform_branch():
@@ -474,7 +446,7 @@ def test_what_github_says_is_read_correctly():
             row(15, branch),
             row(14, branch, user=stranger),
             row(13, branch, source={"full_name": "stranger/repo"}),
-            row(9, "claude/issue-12-demo-profile-data", state="closed", body=None),
+            row(9, "claude/issue-10-demo-profile-data", state="closed", body=None),
         ],
         "/commits/sha15/check-runs": {
             "check_runs": [
@@ -489,7 +461,6 @@ def test_what_github_says_is_read_correctly():
         "/pulls/15/comments": [{"user": owner, "created_at": time, "body": "Why?", "id": 7}],
         "/pulls/15/reviews": [{"user": owner, "submitted_at": time, "body": ""}],
         "/issues": [issue(12, body), issue(15, "", pull_request={}), *many],
-        "/issues/12/comments": [{"user": owner, "created_at": time, "body": "🤖 Why close #9?"}],
         "/branches": [
             {"name": "main", "commit": {"sha": "a"}},
             {"name": branch, "commit": {"sha": "sha15"}},
@@ -497,13 +468,6 @@ def test_what_github_says_is_read_correctly():
         ],
         "/commits/b": {"commit": {"committer": {"date": time}}},
         "/contents/pipelines/demo/README.md": README,
-        "/actions/workflows": {
-            "workflows": [
-                {"id": 1, "path": ".github/workflows/schedule-demo.yml", "state": "active"},
-                {"id": 2, "path": ".github/workflows/pr-checks.yml", "state": "active"},
-            ]
-        },
-        "/actions/workflows/1/runs": {"workflow_runs": [{"conclusion": "failure", "id": 5}]},
     }
 
     def get(path):
@@ -523,9 +487,10 @@ def test_what_github_says_is_read_correctly():
     assert found.pulls[0].unfinished() == ""
     assert [c.text for c in found.pulls[0].open_requests()] == ["Rename it", "Why?"]
     assert len(found.tickets) == 100
-    assert found.ticket(12).asked_about == {9}
     assert list(found.claims("demo")) == ["claude/demo-business-rules"]
     assert list(found.readmes) == ["demo"]
-    assert found.schedules == [nt.Schedule("demo", "active", "failure", 5)]
-    # Its need is met, but the owner is in the middle of an interview.
-    assert reasons(found, 12) == ["demo is busy: claude/demo-business-rules"]
+    # Its need is met, but the owner is in the middle of an interview, and #15 has comments.
+    assert reasons(found, 12) == [
+        "demo is busy: claude/demo-business-rules",
+        "demo is busy: #15 has changes to make first",
+    ]
